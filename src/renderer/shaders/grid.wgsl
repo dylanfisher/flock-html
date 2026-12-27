@@ -127,6 +127,19 @@ fn predatorPush(p: vec3f, predator: vec4f) -> vec4f {
     return fear * vec4f(4.5 * off / max(far, 1e-3), 3.5);
 }
 
+// The music's: a kick and a drop throw the flock out from its middle, a snare gives it a twist,
+// and before a drop it is drawn together.
+fn musicPull(p: vec3f) -> vec4f {
+    let music = u.happenings.music;
+    let gather = u.happenings.lift.w;
+    let far = length(p);
+    let out = p / max(far, 0.05);
+    let thrown = (2.6 * music.x * exp(-3.0 * far * far) + 7.0 * music.w) * out;
+    let twist = 2.2 * music.y * cross(vec3f(0.0, 1.0, 0.0), p);
+    let alarm = 1.2 * music.x + 0.8 * music.y + 4.0 * music.w + 0.8 * gather;
+    return vec4f(thrown + twist - 2.2 * gather * p, alarm);
+}
+
 // Fills, for each cell: the density's slope, and in w how well the flow agrees there; the flow;
 // every pull that depends on the place alone, and in w how
 // alarmed a particle is there; and the curl of the mean velocity.
@@ -172,7 +185,7 @@ fn fillFields(@builtin(global_invocation_id) at: vec3u) {
         let room = 1.0 - smoothstep(0.5 * u.steer.y, 1.2 * u.steer.y, density);
         pull += u.slime.x * room * u.speed.x * 4.0 * climb / (length(climb) + 0.2);
     }
-    var stir = vec4f(0.0);
+    var stir = musicPull(center);
     if (u.happenings.strengths.x > 0.0) { stir += splitPull(center); }
     if (u.happenings.strengths.y > 0.0) { stir += wavePull(center); }
     for (var i = 0u; i < mostPredators; i++) {

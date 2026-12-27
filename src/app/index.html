@@ -35,6 +35,28 @@
             <input id="saves-power" type="checkbox"> Save power
           </label>
         </div>
+        <div id="music" class="line" role="group" aria-label="Music">
+          <div id="music-sources" class="line">
+            <span class="dim">React to</span>
+            <button id="listen-computer" type="button">Computer audio</button>
+            <button id="listen-microphone" type="button">Microphone</button>
+            <button id="open-song" type="button">Open a song…</button>
+            <input id="song-file" type="file" accept="audio/*" hidden>
+          </div>
+          <div id="music-now" class="line" hidden>
+            <button id="music-stop" type="button">Stop</button>
+            <span id="music-pulse"></span>
+            <span id="music-name"></span>
+            <div
+              id="timeline"
+              role="slider"
+              tabindex="0"
+              aria-label="Place in the song, in seconds"
+              aria-valuemin="0"
+            ></div>
+          </div>
+          <span id="music-note" class="dim" role="status"></span>
+        </div>
       </div>
       <div class="mood">
         <span class="top">many flocks</span>
@@ -60,6 +82,10 @@
       <p>
         Move to the top of the window, or tap the flock, for the controls. Pick a mode there, or drag
         the dot to any mix of calm and wild, one flock and many.
+      </p>
+      <p>
+        It can move to music too. Share your computer’s audio, or drop a song on the page: a song is
+        read ahead, so the flock sees each drop coming. The sound never leaves this page.
       </p>
       <dl>
         <dt><kbd>1</kbd> – <kbd>6</kbd></dt>

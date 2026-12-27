@@ -49,5 +49,8 @@ fn particleLight(number: f32, speed: f32, density: f32, depth: f32) -> vec3f {
     color = heated(color, 0.37 * smoothstep(0.72, 1.0, saturate(rate)) * crowd);
     // A few particles have most of the light. The mean of this over the numbers is 1.
     let law = (u.look.z + 1.0) * pow(max(number, 1e-3), u.look.z);
-    return color * (mix(1.0, 0.2, far) * law * (0.4 + 1.2 * saturate(rate)));
+    // A few others glint with each hat.
+    let glint = fract(number * 6323.0 + 0.37 * f32(u.ticks.x & 63u)) < 0.03;
+    let shine = select(1.0, 1.0 + 9.0 * u.happenings.music.z, glint);
+    return color * (shine * mix(1.0, 0.2, far) * law * (0.4 + 1.2 * saturate(rate)));
 }

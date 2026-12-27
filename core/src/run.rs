@@ -1,8 +1,11 @@
+use crate::director::{Direction, Director};
 use crate::glance::Glance;
 use crate::happenings::{Happenings, Troubles};
+use crate::hearing::{Heard, Hearing, WINDOW};
 use crate::mood::Mood;
 use crate::motion::{Frame, Motion};
 use crate::picture::Picture;
+use crate::score::Score;
 use crate::settle::Settle;
 use crate::start::{Clump, MOST_CLUMPS, clumps};
 use crate::uniforms::Uniforms;
@@ -29,12 +32,21 @@ pub struct Run {
     /// The mood the viewer picked, and the one the flock is in on its way there.
     wanted: Mood,
     mood: Mood,
+    director: Director,
+    hearing: Hearing,
+    /// What was heard last, or None while no music plays.
+    heard: Option<Heard>,
+    /// The track that plays, if it could be read ahead, and how far into it the music is.
+    score: Option<Score>,
+    song_seconds: f32,
     motion: Motion,
     settle: Settle,
     opening: Picture,
     shown_seconds: f64,
     pub uniforms: Uniforms,
     pub glance: Glance,
+    /// Where the page puts the newest sound before it calls `hear`.
+    pub sound: [f32; WINDOW],
     pub clumps: [Clump; MOST_CLUMPS],
 }
 
@@ -59,12 +71,18 @@ impl Run {
             troubles: Troubles::new(seed),
             wanted: Mood::RESTING,
             mood: Mood::RESTING,
+            director: Director::new(seed),
+            hearing: Hearing::default(),
+            heard: None,
+            score: None,
+            song_seconds: 0.0,
             motion,
             settle: Settle::new(),
             opening,
             shown_seconds: 0.0,
             uniforms,
             glance,
+            sound: [0.0; WINDOW],
             clumps: clumps(flock_seed),
         }
     }
@@ -93,16 +111,59 @@ impl Run {
         };
         let stepped = dt.clamp(0.0, Wander::LONGEST_STEP);
         let share = 1.0 - (-stepped / Self::MOOD_SECONDS).exp();
-        self.mood = self.mood.mixed(self.wanted, share as f32);
-        let picture = self.wander.step(dt, self.mood);
-        let happenings = self.troubles.step(stepped, self.mood);
+        let direction = self.direct(stepped);
+        let wanted = direction.mood(self.wanted);
+        self.mood = self.mood.mixed(wanted, share as f32);
+        let mut picture = self.wander.step(dt, self.mood);
+        direction.direct(&mut picture);
+        self.troubles.want(wanted);
+        let mut happenings = self.troubles.step(stepped, self.mood);
+        let Heard {
+            kick, snare, hat, ..
+        } = direction.heard;
+        happenings.music = [kick, snare, hat, direction.burst];
+        happenings.lift[3] = direction.gather;
         self.glance = self.wander.glance(&picture, happenings);
+        (self.glance.level, self.glance.kick) = (direction.heard.level, kick);
         self.uniforms = self.motion.step(&picture, happenings, dt, frame);
     }
 
     /// Whether the last step left the flock still, so the next frame would be the same.
     pub fn is_still(&self) -> bool {
         self.settle.is_still()
+    }
+
+    fn direct(&mut self, dt: f64) -> Direction {
+        let place = self.score.as_ref().map(|x| x.place(self.song_seconds));
+        let direction = self.director.step(dt, self.heard, place);
+        if direction.turns {
+            self.wander.skip();
+            self.troubles.heed(direction.mood(self.wanted));
+        }
+        if direction.beat > 0.0 {
+            self.troubles.keep_time(direction.beat);
+        }
+        direction
+    }
+
+    /// Hears the `sound` the page just wrote, at `rate` samples a second and `dt` seconds after
+    /// the last. `song_seconds` is how far into the score's track it lies.
+    pub fn hear(&mut self, rate: f32, dt: f32, song_seconds: f32) {
+        self.heard = Some(self.hearing.hear(&self.sound, rate, dt));
+        self.song_seconds = song_seconds;
+    }
+
+    /// Starts on other music, with its score if there is one.
+    pub fn change_music(&mut self, score: Option<Score>) {
+        self.hearing = Hearing::default();
+        self.heard = None;
+        self.score = score;
+        self.song_seconds = 0.0;
+    }
+
+    /// Takes the music for paused until it is heard again.
+    pub fn hush(&mut self) {
+        self.heard = None;
     }
 
     /// Has the flock ease into another mood.

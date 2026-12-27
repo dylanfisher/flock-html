@@ -24,6 +24,9 @@ pub struct Glance {
     pub split: f32,
     pub wave: f32,
     pub predator: f32,
+    /// The music as it is heard: how loud, and each kick as it strikes.
+    pub level: f32,
+    pub kick: f32,
     /// The palette's three colors as a screen takes them, the brightest channel of each at 1.
     pub colors: [[f32; 3]; 3],
 }
@@ -67,6 +70,8 @@ impl Glance {
             split,
             wave,
             predator,
+            level: 0.0,
+            kick: 0.0,
             colors: std::array::from_fn(|i| mixed(from[i], to[i], picture.palette_share)),
         }
     }

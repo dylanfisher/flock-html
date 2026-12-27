@@ -3,11 +3,13 @@
 
 pub mod camera;
 pub mod cycle;
+pub mod director;
 pub mod drift;
 pub mod exports;
 pub mod glance;
 pub mod grid;
 pub mod happenings;
+pub mod hearing;
 pub mod mood;
 pub mod motion;
 pub mod palette;
@@ -17,6 +19,7 @@ pub mod rest;
 pub mod rest_sequence;
 pub mod run;
 pub mod satellite_path;
+pub mod score;
 pub mod seeded_random;
 pub mod settle;
 pub mod start;

@@ -14,6 +14,18 @@ interface Exports {
   is_still(run: number): number;
   set_mood(run: number, energy: number, division: number): void;
   skip(run: number): void;
+  sound(run: number): number;
+  sound_length(): number;
+  hear(run: number, rate: number, dt: number, songSeconds: number): void;
+  hush(run: number): void;
+  change_music(run: number, score: number): void;
+  start_score(rate: number, partLength: number): number;
+  score_part(reading: number): number;
+  read_score(reading: number, length: number): void;
+  finish_score(reading: number): number;
+  drop_score(score: number): void;
+  sections(score: number): number;
+  section_count(score: number): number;
   uniforms(run: number): number;
   clumps(run: number): number;
   glance(run: number): number;
@@ -35,6 +47,7 @@ export interface CoreConstants {
   readonly uniformsBytes: number;
   readonly clumpsBytes: number;
   readonly mostClumps: number;
+  readonly soundLength: number;
   readonly mostGroups: number;
   readonly mostPredators: number;
   readonly orbCount: number;
@@ -86,6 +99,9 @@ export interface Glance {
   bars: Bars;
   /** What is happening on top of the shape, each strong enough to see. */
   happenings: Happening[];
+  /** The music as it is heard, each 0 to 1. */
+  level: number;
+  kick: number;
   /** The palette, each color as red, green and blue from 0 to 1 in Display P3. */
   colors: number[][];
 }
@@ -106,6 +122,7 @@ export class Core {
       uniformsBytes: core.uniforms_bytes(),
       clumpsBytes: core.clumps_bytes(),
       mostClumps: core.most_clumps(),
+      soundLength: core.sound_length(),
       mostGroups: core.most_groups(),
       mostPredators: core.most_predators(),
       orbCount: core.orb_count(),
@@ -126,10 +143,75 @@ export class Core {
   createRun(seed: number, flockSeed: number): Run {
     return new Run(this.#exports, this.constants, seed, flockSeed);
   }
+
+  /** Starts to read a track at `rate` samples a second, at most `partLength` of them at a time. */
+  startScore(rate: number, partLength: number): ScoreReading {
+    return new ScoreReading(this.#exports, rate, partLength);
+  }
+
+  /** Frees a score that no run took. */
+  dropScore(score: Score): void {
+    this.#exports.drop_score(score.address);
+  }
+}
+
+/** A stretch of a track that sounds alike, as `Section` in `core/src/score.rs`. */
+export interface Section {
+  /** Seconds into the track. */
+  start: number;
+  end: number;
+  /** Against the rest of the track, 0 to 1. */
+  energy: number;
+  /** How hard the track drops into it, 0 where it doesn't. */
+  drop: number;
+}
+
+/** A whole track read ahead of time. */
+export interface Score {
+  /** Where it lies in the core's memory. */
+  readonly address: number;
+  readonly sections: Section[];
+}
+
+/** A track being read. It has to be finished, which frees it. */
+export class ScoreReading {
+  readonly #core: Exports;
+  readonly #reading: number;
+
+  constructor(core: Exports, rate: number, partLength: number) {
+    this.#core = core;
+    this.#reading = core.start_score(rate, partLength);
+  }
+
+  /** Reads the next part, given as the same stretch of every channel. */
+  read(channels: Float32Array[]): void {
+    const length = channels[0]!.length;
+    const { memory } = this.#core;
+    const part = new Float32Array(memory.buffer, this.#core.score_part(this.#reading), length);
+    part.fill(0);
+    for (const channel of channels) {
+      for (let i = 0; i < length; i++) part[i]! += channel[i]! / channels.length;
+    }
+    this.#core.read_score(this.#reading, length);
+  }
+
+  finish(): Score {
+    const address = this.#core.finish_score(this.#reading);
+    const count = this.#core.section_count(address);
+    const { buffer } = this.#core.memory;
+    const fields = new Float32Array(buffer, this.#core.sections(address), 4 * count);
+    const sections = Array.from({ length: count }, (_, i) => {
+      const [start, end, energy, drop] = fields.subarray(4 * i, 4 * i + 4);
+      return { start: start!, end: end!, energy: energy!, drop: drop! };
+    });
+    return { address, sections };
+  }
 }
 
 /** The fields of `Glance` in `core/src/glance.rs`, in order. */
 type Glanced = [
+  number,
+  number,
   number,
   number,
   number,
@@ -175,6 +257,28 @@ export class Run {
     this.#core.set_mood(this.#run, energy, division);
   }
 
+  /** Hears the newest sound, `dt` seconds after the last, `songSeconds` into the score's track. */
+  hear(
+    fill: (sound: Float32Array<ArrayBuffer>) => void,
+    rate: number,
+    dt: number,
+    songSeconds: number,
+  ): void {
+    const { buffer, byteOffset } = this.#bytes(this.#core.sound(this.#run), 0);
+    fill(new Float32Array(buffer, byteOffset, this.#core.sound_length()));
+    this.#core.hear(this.#run, rate, dt, songSeconds);
+  }
+
+  /** Takes the music for paused until it is heard again. */
+  hush(): void {
+    this.#core.hush(this.#run);
+  }
+
+  /** Starts on other music, or none. The run takes the score, which can't be used again. */
+  changeMusic(score?: Score): void {
+    this.#core.change_music(this.#run, score?.address ?? 0);
+  }
+
   /** Eases to the next resting shape without waiting for this visit to end. */
   skip(): void {
     this.#core.skip(this.#run);
@@ -197,6 +301,8 @@ export class Run {
       split,
       wave,
       predator,
+      level,
+      kick,
       ...rgb
     ] = new Float32Array(
       buffer,
@@ -213,6 +319,8 @@ export class Run {
       from: share < 1 && last !== shape ? SHAPES[last] : undefined,
       bars: { spread, speed, wind, streaks, closeness },
       happenings: happenings.filter(([, strength]) => strength > 0.2).map(([name]) => name),
+      level,
+      kick,
       colors: [rgb.slice(0, 3), rgb.slice(3, 6), rgb.slice(6, 9)],
     };
   }

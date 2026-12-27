@@ -95,6 +95,9 @@ async function withPage(drive: (page: Page) => Promise<void>): Promise<void> {
       `--user-data-dir=${profile}`,
       "--no-first-run",
       "--window-size=1000,700",
+      "--mute-audio",
+      // The test drops its song by script, which Chrome doesn't take for a gesture.
+      "--autoplay-policy=no-user-gesture-required",
     ],
     stdout: "null",
     stderr: "piped",
@@ -165,6 +168,45 @@ Deno.test({
     await until("the header", isShown);
     await move(500);
     await until("the header to go", async () => !(await isShown()));
+
+    // A quiet hum with ten seconds of kicks at the start and at the end.
+    await page.run(`{
+      const rate = 8000, seconds = 36;
+      const wave = new DataView(new ArrayBuffer(44 + rate * seconds));
+      const words = [0x52494646, 0, 0x57415645, 0x666d7420, 0, 0, 0, 0, 0, 0x64617461];
+      words.forEach((word, i) => wave.setUint32(4 * i, word));
+      wave.setUint32(4, 36 + rate * seconds, true);
+      wave.setUint32(16, 16, true);
+      wave.setUint16(20, 1, true);
+      wave.setUint16(22, 1, true);
+      wave.setUint32(24, rate, true);
+      wave.setUint32(28, rate, true);
+      wave.setUint16(32, 1, true);
+      wave.setUint16(34, 8, true);
+      wave.setUint32(40, rate * seconds, true);
+      for (let i = 0; i < rate * seconds; i++) {
+        const t = i / rate, since = t % 0.5, isFull = t < 12 || t >= 24;
+        const kick = isFull ? Math.sin(345 * since) * Math.exp(-14 * since) : 0;
+        wave.setUint8(44 + i, 128 + 90 * kick + 6 * Math.sin(2764 * t));
+      }
+      const data = new DataTransfer();
+      data.items.add(new File([wave], "A song.wav", { type: "audio/wav" }));
+      dispatchEvent(new DragEvent("drop", { dataTransfer: data, cancelable: true }));
+    }`);
+    await until(
+      "the song's drop",
+      () =>
+        page.run(
+          "document.querySelectorAll('#timeline .part').length === 3 && " +
+            "document.querySelectorAll('#timeline .drop').length === 1",
+        ),
+    );
+    equal(await page.run("document.getElementById('music-name').textContent"), "A song");
+    const seconds = () =>
+      page.run<number>("Number(document.getElementById('timeline').ariaValueNow)");
+    await until("the song to play", async () => await seconds() >= 1);
+    await page.run("document.getElementById('music-stop').click()");
+    equal(await page.run("document.getElementById('music-now').hidden"), true);
 
     await page.run(`{
       const menu = document.getElementById("particles");

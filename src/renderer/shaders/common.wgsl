@@ -19,6 +19,7 @@ struct Happenings {
     strengths: vec4f,
     wave: vec4f,
     lift: vec4f,
+    music: vec4f,
     predators: array<vec4f, mostPredators>,
     groups: array<vec4f, mostGroups>,
 }

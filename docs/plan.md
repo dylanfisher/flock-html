@@ -30,3 +30,9 @@ line with what was measured.
       Done when: each mode looks unlike the others within seconds of picking it.
       **Result, 2026-12-26:** stills of the six differ at a glance. The rests last 35 to 70 seconds
       instead of the screensaver's 2 to 5 minutes. The owner has not looked yet.
+- [x] **6. Music.** The flock moves to the computer's audio, a microphone or a song, and sees what is
+      coming in a song ([0003](decisions/0003-music-is-heard-in-the-page.md)).
+      Done when: made-up songs give the right beats, sections and drops, and Chrome shares a tab's
+      audio with the page.
+      **Result, 2026-12-27:** both hold. A 44-second song is read in 0.05 s, and stills show the
+      flock gather before the drop and burst on it. No real music has been tried.

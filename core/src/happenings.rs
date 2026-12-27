@@ -18,8 +18,10 @@ pub struct Happenings {
     pub strengths: Vec4,
     /// The way the wave rolls, and its waves per unit in radians.
     pub wave: Vec4,
-    /// The way the wave lifts, square to that.
+    /// The way the wave lifts, square to that, and how far the flock is drawn together.
     pub lift: Vec4,
+    /// The kick, the snare and the hat as they strike, and a drop as it lands.
+    pub music: Vec4,
     /// Where each predator is, and how much it is feared.
     pub predators: [Vec4; MOST_PREDATORS],
     /// Where the smaller flocks gather. The w is 0 for those there are not.
@@ -163,12 +165,22 @@ impl Troubles {
         troubles
     }
 
+    /// Has what comes and goes do so by `mood` from its next turn on.
+    pub fn want(&mut self, mood: Mood) {
+        self.wanted = mood;
+    }
+
     /// Takes up what a new mood calls for without waiting for the next turn of each.
     pub fn heed(&mut self, mood: Mood) {
         self.wanted = mood;
         self.wave.heed(mood.wave_share());
         self.split.heed(mood.split_share());
         self.hunt.heed(mood.predator_share());
+    }
+
+    /// Has the wave roll past once every four beats of `beat` seconds.
+    pub fn keep_time(&mut self, beat: f32) {
+        self.wave_rate = TAU / (4.0 * f64::from(beat));
     }
 
     pub fn step(&mut self, dt: f64, mood: Mood) -> Happenings {

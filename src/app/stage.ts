@@ -37,6 +37,7 @@ export class Stage {
   readonly #budget: Budget;
   readonly #timer: GpuTimer;
   readonly #observer: ResizeObserver;
+  readonly #onFrame: (run: Run, dt: number) => void;
 
   #settings: Settings;
   #isPaused = false;
@@ -50,13 +51,14 @@ export class Stage {
   #next = 0;
 
   /**
-   * Compiles the shaders and forms the flock, then starts to draw. `onEnd` is told why when the
-   * browser takes the GPU away.
+   * Compiles the shaders and forms the flock, then starts to draw. `onFrame` is called before
+   * each frame, and `onEnd` is told why when the browser takes the GPU away.
    */
   static async open(
     canvas: HTMLCanvasElement,
     core: Core,
     settings: Settings,
+    onFrame: (run: Run, dt: number) => void,
     onEnd: (reason: string) => void,
   ): Promise<Stage> {
     const adapter = await navigator.gpu.requestAdapter({ powerPreference: "high-performance" });
@@ -96,7 +98,7 @@ export class Stage {
     flock.resize(settings.slices === "auto" ? budget.load.slices : settings.slices);
     await flock.form(FORMING.whole);
 
-    const stage = new Stage(canvas, context, device, format, run, flock, budget, settings);
+    const stage = new Stage(canvas, context, device, format, run, flock, budget, settings, onFrame);
     device.lost.then(({ reason, message }) => {
       stage.#close();
       onEnd(`${reason}: ${message}`);
@@ -113,6 +115,7 @@ export class Stage {
     flock: Flock,
     budget: Budget,
     settings: Settings,
+    onFrame: (run: Run, dt: number) => void,
   ) {
     this.#canvas = canvas;
     this.#context = context;
@@ -122,6 +125,7 @@ export class Stage {
     this.#flock = flock;
     this.#budget = budget;
     this.#settings = settings;
+    this.#onFrame = onFrame;
     this.#timer = new GpuTimer(device, (milliseconds) => {
       this.#gpuTime = milliseconds;
       if (this.#settings.slices === "auto") this.#budget.observe(milliseconds, this.#interval);
@@ -195,6 +199,7 @@ export class Stage {
     const { width, height } = this.#fit(isCoarse ? 2 : 1);
     const frame = this.#context.getCurrentTexture().createView({ format: this.#format });
     const request = { dt: since / 1000, moves: !this.#isPaused, width, height };
+    this.#onFrame(this.#run, request.dt);
     this.#timer.submit((encoder, timestamps) => {
       this.#flock.encode(request, frame, encoder, timestamps);
     });

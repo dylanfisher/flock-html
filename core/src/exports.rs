@@ -4,9 +4,11 @@
 use crate::glance::Glance;
 use crate::grid;
 use crate::happenings::{MOST_GROUPS, MOST_PREDATORS};
+use crate::hearing::WINDOW;
 use crate::mood::Mood;
 use crate::motion::SLICE;
 use crate::run::{Request, Run};
+use crate::score::{Score, ScoreReader, Section};
 use crate::start::{Clump, MOST_CLUMPS};
 use crate::uniforms::{ORB_COUNT, SATELLITE_COUNT, Uniforms};
 
@@ -138,4 +140,102 @@ pub extern "C" fn grid_cells() -> u32 {
 #[unsafe(no_mangle)]
 pub extern "C" fn grid_half_width() -> f32 {
     grid::HALF_WIDTH
+}
+
+/// Where the page writes the newest sound before `hear`.
+///
+/// # Safety
+/// As for `form`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn sound(run: *mut Run) -> *mut f32 {
+    unsafe { (&raw mut (*run).sound).cast() }
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn sound_length() -> usize {
+    WINDOW
+}
+
+/// # Safety
+/// As for `form`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn hear(run: *mut Run, rate: f32, dt: f32, song_seconds: f32) {
+    unsafe { &mut *run }.hear(rate, dt, song_seconds);
+}
+
+/// # Safety
+/// As for `form`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn hush(run: *mut Run) {
+    unsafe { &mut *run }.hush();
+}
+
+/// Takes the score, or null for music without one.
+///
+/// # Safety
+/// As for `form`, and `score` is null or from `finish_score`, and isn't used again.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn change_music(run: *mut Run, score: *mut Score) {
+    let score = (!score.is_null()).then(|| *unsafe { Box::from_raw(score) });
+    unsafe { &mut *run }.change_music(score);
+}
+
+/// A track being read, and the samples the page hands over next.
+pub struct Reading {
+    reader: ScoreReader,
+    part: Vec<f32>,
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn start_score(rate: f32, part_length: usize) -> *mut Reading {
+    Box::into_raw(Box::new(Reading {
+        reader: ScoreReader::new(rate),
+        part: vec![0.0; part_length],
+    }))
+}
+
+/// # Safety
+/// `reading` is from `start_score` and wasn't given to `finish_score`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn score_part(reading: *mut Reading) -> *mut f32 {
+    unsafe { &mut *reading }.part.as_mut_ptr()
+}
+
+/// Reads the first `length` samples of the part.
+///
+/// # Safety
+/// As for `score_part`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn read_score(reading: *mut Reading, length: usize) {
+    let Reading { reader, part } = unsafe { &mut *reading };
+    reader.read(&part[..length]);
+}
+
+/// # Safety
+/// As for `score_part`, and `reading` isn't used again.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn finish_score(reading: *mut Reading) -> *mut Score {
+    let reading = unsafe { Box::from_raw(reading) };
+    Box::into_raw(Box::new(reading.reader.finish()))
+}
+
+/// # Safety
+/// As for `sections`, and `score` isn't used again.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn drop_score(score: *mut Score) {
+    drop(unsafe { Box::from_raw(score) });
+}
+
+/// # Safety
+/// `score` is from `finish_score` and wasn't given to `change_music` or `drop_score`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn sections(score: *const Score) -> *const Section {
+    unsafe { &*score }.sections.as_ptr()
+}
+
+/// # Safety
+/// As for `sections`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn section_count(score: *const Score) -> usize {
+    unsafe { &*score }.sections.len()
 }
