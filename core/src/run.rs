@@ -1,10 +1,12 @@
 use crate::director::{Direction, Director};
+use crate::effects::{Effect, Now, Offers, Throw};
 use crate::glance::Glance;
-use crate::happenings::{Happenings, Troubles};
+use crate::happenings::{Happenings, MOST_GROUPS, Troubles};
 use crate::hearing::{Heard, Hearing, WINDOW};
 use crate::mood::Mood;
 use crate::motion::{Frame, Motion};
 use crate::picture::Picture;
+use crate::pilot::{Keys, Pilot};
 use crate::score::Score;
 use crate::settle::Settle;
 use crate::start::{Clump, MOST_CLUMPS, clumps};
@@ -39,6 +41,12 @@ pub struct Run {
     /// The track that plays, if it could be read ahead, and how far into it the music is.
     score: Option<Score>,
     song_seconds: f32,
+    pilot: Pilot,
+    keys: Keys,
+    offers: Offers,
+    throw: Throw,
+    /// Whether the camera belongs to one of the smaller flocks and not to the middle.
+    follows: bool,
     motion: Motion,
     settle: Settle,
     opening: Picture,
@@ -76,6 +84,11 @@ impl Run {
             heard: None,
             score: None,
             song_seconds: 0.0,
+            pilot: Pilot::default(),
+            keys: Keys::default(),
+            offers: Offers::new(seed),
+            throw: Throw::default(),
+            follows: false,
             motion,
             settle: Settle::new(),
             opening,
@@ -111,7 +124,10 @@ impl Run {
         };
         let stepped = dt.clamp(0.0, Wander::LONGEST_STEP);
         let share = 1.0 - (-stepped / Self::MOOD_SECONDS).exp();
-        let direction = self.direct(stepped);
+        let mut direction = self.direct(stepped);
+        self.throw.step(stepped);
+        direction.gather = direction.gather.max(self.throw.gather);
+        direction.burst = direction.burst.max(self.throw.burst);
         let wanted = direction.mood(self.wanted);
         self.mood = self.mood.mixed(wanted, share as f32);
         let mut picture = self.wander.step(dt, self.mood);
@@ -124,13 +140,15 @@ impl Run {
         happenings.music = [kick, snare, hat, direction.burst];
         happenings.lift[3] = direction.gather;
         self.glance = self.wander.glance(&picture, happenings);
+        // By the page's time and not the flock's, so a viewer can fly round a paused flock.
+        self.fly_on(request.dt, happenings, &mut picture);
         (self.glance.level, self.glance.kick) = (direction.heard.level, kick);
         self.uniforms = self.motion.step(&picture, happenings, dt, frame);
     }
 
     /// Whether the last step left the flock still, so the next frame would be the same.
     pub fn is_still(&self) -> bool {
-        self.settle.is_still()
+        self.settle.is_still() && self.pilot.is_idle()
     }
 
     fn direct(&mut self, dt: f64) -> Direction {
@@ -144,6 +162,61 @@ impl Run {
             self.troubles.keep_time(direction.beat);
         }
         direction
+    }
+
+    fn fly_on(&mut self, dt: f64, happenings: Happenings, picture: &mut Picture) {
+        let is_split = happenings.strengths[0] > 0.5;
+        self.follows &= is_split;
+        if self.pilot.is_flying() {
+            let now = Now {
+                is_split,
+                is_hunted: self.glance.predator > 0.3,
+                is_followed: self.follows,
+            };
+            self.offers.step(dt.clamp(0.0, Wander::LONGEST_STEP), now);
+        }
+        let [x, y, z, _] = happenings.groups[0];
+        let focus = if self.follows { [x, y, z] } else { [0.0; 3] };
+        self.pilot.step(dt, self.keys, focus, picture);
+        self.glance.offers = self
+            .offers
+            .pair()
+            .map_or([-1.0; 2], |pair| pair.map(|x| x as u8 as f32));
+        self.glance.momentum = self.pilot.momentum;
+    }
+
+    /// Hands the camera to the viewer, or takes it back.
+    pub fn fly(&mut self, is_flying: bool) {
+        self.pilot.fly(is_flying);
+        self.keys = Keys::default();
+        self.offers.clear();
+        self.follows = false;
+    }
+
+    /// What the viewer holds down from now on.
+    pub fn hold(&mut self, keys: Keys) {
+        self.keys = keys;
+    }
+
+    /// Does the first or second of the effects on offer.
+    pub fn pick(&mut self, index: usize) {
+        let Some(effect) = self.offers.pick(index) else {
+            return;
+        };
+        match effect {
+            Effect::Split => self.troubles.split_in(Some(2)),
+            Effect::Scatter => self.troubles.split_in(Some(MOST_GROUPS)),
+            Effect::Explore => self.troubles.explore(),
+            Effect::Join => self.troubles.split_in(None),
+            Effect::Hunt => self.troubles.hunt(true),
+            Effect::CallOff => self.troubles.hunt(false),
+            Effect::Wave => self.troubles.send_wave(),
+            Effect::Burst => self.throw.burst(),
+            Effect::Squeeze => self.throw.squeeze(),
+            Effect::Shape => self.wander.skip(),
+            Effect::Follow => self.follows = true,
+            Effect::LetGo => self.follows = false,
+        }
     }
 
     /// Hears the `sound` the page just wrote, at `rate` samples a second and `dt` seconds after

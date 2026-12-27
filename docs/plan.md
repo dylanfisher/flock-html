@@ -36,3 +36,8 @@ line with what was measured.
       audio with the page.
       **Result, 2026-12-27:** both hold. A 44-second song is read in 0.05 s, and stills show the
       flock gather before the drop and burst on it. No real music has been tried.
+- [x] **7. Flying.** WASD takes the camera round a focal point and through it, Shift builds up speed,
+      and two things for the flock to do are on offer at a time.
+      Done when: no flight makes the camera or the view jump, and a picked effect happens.
+      **Result, 2026-12-27:** both hold in the core's tests, and stills of a flight through the
+      middle show the view turn round. The owner has not flown it yet.

@@ -1,6 +1,7 @@
 import { Core } from "../core/core.ts";
 import { Controls } from "./controls.ts";
 import { element } from "./dom.ts";
+import { Flight } from "./flight.ts";
 import { HelpBox } from "./help_box.ts";
 import { Music } from "./music.ts";
 import { MusicBar } from "./music_bar.ts";
@@ -26,7 +27,8 @@ async function main(): Promise<void> {
   const music = new Music(core, (playing) => musicBar.show(playing));
   const musicBar = new MusicBar(music);
 
-  const help = new HelpBox(() => stage && { stats: stage.stats, glance: stage.glance });
+  const flight = new Flight(() => stage?.run, () => help.close());
+  const help = new HelpBox(() => stage && { stats: stage.stats, glance: stage.run.glance });
   new Controls(
     {
       togglePause: () => {
@@ -34,7 +36,7 @@ async function main(): Promise<void> {
         music.hold(isPaused);
         return isPaused;
       },
-      skip: () => stage?.skip(),
+      skip: () => stage?.run.skip(),
       change: (changed) => {
         settings = changed;
         saveSettings(settings);
@@ -51,11 +53,13 @@ async function main(): Promise<void> {
     starts++;
     stage = await Stage.open(canvas, core, settings, (run, dt) => {
       music.step(run, dt);
-      const { level, kick } = run.glance;
-      musicBar.pulse(level, kick);
+      const { glance } = run;
+      musicBar.pulse(glance.level, glance.kick);
+      flight.show(glance);
     }, (reason) => {
       console.error("the GPU was lost,", reason);
       stage = undefined;
+      flight.stop();
       if (starts < MOST_STARTS) start().catch(fail);
       else say("The browser keeps stopping the graphics. Reload the page to try again.");
     });

@@ -39,6 +39,10 @@ pub struct Picture {
     /// Radians round the flock, and up from its equator.
     pub camera_azimuth: f32,
     pub camera_elevation: f32,
+    /// Radians the view is turned from the focal point, and where that point is. The flock's own
+    /// camera has neither: it looks at the origin.
+    pub camera_turn: f32,
+    pub camera_focus: Vec3,
     /// Where the flock's center lies in the frame, from its middle, in half frame heights.
     pub center_across: f32,
     pub center_up: f32,

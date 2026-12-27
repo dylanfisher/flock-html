@@ -47,6 +47,7 @@ canvas {
 
 #controls {
   z-index: 1;
+  background: rgb(16 16 18 / 97%);
   top: 0;
   right: 0;
   left: 0;
@@ -227,6 +228,76 @@ canvas {
   height: 16px;
   border: 2px solid #fff;
   background: #8ab4ff;
+}
+
+/* Straight on the flock, so only a shadow keeps it readable. */
+#flight {
+  position: fixed;
+  bottom: max(var(--gap), env(safe-area-inset-bottom));
+  left: 50%;
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  width: max-content;
+  max-width: calc(100vw - 2 * var(--gap));
+  text-shadow: 0 0 6px #000, 0 0 2px #000;
+  transform: translateX(-50%);
+}
+
+#offers {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.4s;
+}
+
+#offers.shown {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+#flight button {
+  border: 0;
+  background: none;
+  text-shadow: inherit;
+}
+
+#offers button {
+  font-size: 18px;
+}
+
+#flight button:hover {
+  color: #8ab4ff;
+}
+
+#flight kbd {
+  background: rgb(16 16 18 / 70%);
+}
+
+#momentum {
+  width: 200px;
+  height: 2px;
+  border-radius: 1px;
+  background: #8ab4ff;
+  scale: 0 1;
+}
+
+#flight .keys {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 4px 20px;
+  font-size: 12px;
+}
+
+#flight .keys button {
+  min-height: 0;
+  padding: 0;
+  color: inherit;
+  font-size: inherit;
 }
 
 #help {

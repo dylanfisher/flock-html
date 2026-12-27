@@ -18,6 +18,9 @@ interface Exports {
   sound_length(): number;
   hear(run: number, rate: number, dt: number, songSeconds: number): void;
   hush(run: number): void;
+  fly(run: number, isFlying: boolean): void;
+  hold(run: number, forward: number, right: number, up: number, isBoosted: boolean): void;
+  pick(run: number, index: number): void;
   change_music(run: number, score: number): void;
   start_score(rate: number, partLength: number): number;
   score_part(reading: number): number;
@@ -89,6 +92,30 @@ export interface Bars {
   closeness: number;
 }
 
+/** What a flying viewer can have the flock do, in the order of `Effect` in `core/src/effects.rs`. */
+export const EFFECTS = [
+  "Split in two",
+  "Scatter into many",
+  "Send them exploring",
+  "Bring them together",
+  "Let predators in",
+  "Call the predators off",
+  "Send a wave through",
+  "Burst apart",
+  "Draw tight, then let go",
+  "Grow a new shape",
+  "Follow one flock",
+  "Back to the middle",
+] as const;
+
+/** What a flying viewer holds down, each way from -1 to 1. */
+export interface Keys {
+  forward: number;
+  right: number;
+  up: number;
+  isBoosted: boolean;
+}
+
 export type Happening = "splitting up" | "rolling waves" | "predators";
 
 /** What the flock is doing, for a person to read. */
@@ -102,6 +129,10 @@ export interface Glance {
   /** The music as it is heard, each 0 to 1. */
   level: number;
   kick: number;
+  /** What a flying viewer has built up by the boost, 0 to 1. */
+  momentum: number;
+  /** The two effects a flying viewer can pick from, as places in `EFFECTS`. */
+  offers: [number, number] | undefined;
   /** The palette, each color as red, green and blue from 0 to 1 in Display P3. */
   colors: number[][];
 }
@@ -223,6 +254,9 @@ type Glanced = [
   number,
   number,
   number,
+  number,
+  number,
+  number,
   ...number[],
 ];
 
@@ -255,6 +289,20 @@ export class Run {
   /** Has the flock ease into another mood. */
   setMood({ energy, division }: Mood): void {
     this.#core.set_mood(this.#run, energy, division);
+  }
+
+  /** Hands the camera to the viewer, or takes it back. */
+  fly(isFlying: boolean): void {
+    this.#core.fly(this.#run, isFlying);
+  }
+
+  hold({ forward, right, up, isBoosted }: Keys): void {
+    this.#core.hold(this.#run, forward, right, up, isBoosted);
+  }
+
+  /** Does the first or second of the effects on offer. */
+  pick(index: number): void {
+    this.#core.pick(this.#run, index);
   }
 
   /** Hears the newest sound, `dt` seconds after the last, `songSeconds` into the score's track. */
@@ -303,6 +351,9 @@ export class Run {
       predator,
       level,
       kick,
+      momentum,
+      firstOffer,
+      secondOffer,
       ...rgb
     ] = new Float32Array(
       buffer,
@@ -321,6 +372,8 @@ export class Run {
       happenings: happenings.filter(([, strength]) => strength > 0.2).map(([name]) => name),
       level,
       kick,
+      momentum,
+      offers: firstOffer < 0 ? undefined : [firstOffer, secondOffer],
       colors: [rgb.slice(0, 3), rgb.slice(3, 6), rgb.slice(6, 9)],
     };
   }

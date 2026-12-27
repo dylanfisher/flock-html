@@ -198,7 +198,10 @@ impl Motion {
         // The same light whatever the count and the size of the frame, and more the wider the
         // flock is spread.
         let pixels = u.frame[0] * u.frame[1] / (2560.0 * 1440.0);
+        // Only a flying viewer comes this near, and the few particles around them would look dim.
+        let inside = 1.0 + 1.5 * (1.0 - picture.camera_distance).max(0.0);
         let light = picture.light
+            * inside
             * Self::EXPOSURE
             * (1_000_000.0 / u.frame[3])
             * pixels
@@ -209,7 +212,7 @@ impl Motion {
             share,
             1.3 * picture.satellites,
             0.5 + 4.5 * picture.clumps,
-            picture.camera_distance - 1.0,
+            picture.camera_distance.max(1.0) - 1.0,
         ];
         let shown = picture.tracers;
         u.tracer_tint = with_w(linear_color(hue + 0.48, 1.0), shown);

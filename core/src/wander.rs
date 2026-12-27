@@ -132,6 +132,8 @@ impl Wander {
             camera_distance: rest.camera_distance + 0.25 * (1.0 + self.distance.step(dt) as f32),
             camera_azimuth: 2.0 * PI * self.azimuth.fraction(),
             camera_elevation: 1.1 * self.elevation.step(dt) as f32,
+            camera_turn: 0.0,
+            camera_focus: [0.0; 3],
             center_across: 0.3 * self.center_across.step(dt) as f32,
             center_up: 0.15 * self.center_up.step(dt) as f32,
             palette: rest.palette,

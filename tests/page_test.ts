@@ -71,9 +71,10 @@ class Page {
     return (result as { value: T }).value;
   }
 
-  async press(key: string): Promise<void> {
-    await this.send("Input.dispatchKeyEvent", { type: "keyDown", key, text: key });
-    await this.send("Input.dispatchKeyEvent", { type: "keyUp", key });
+  async press(key: string, code = ""): Promise<void> {
+    const text = key.length === 1 ? key : "";
+    await this.send("Input.dispatchKeyEvent", { type: "keyDown", key, code, text });
+    await this.send("Input.dispatchKeyEvent", { type: "keyUp", key, code });
   }
 
   close(): void {
@@ -168,6 +169,23 @@ Deno.test({
     await until("the header", isShown);
     await move(500);
     await until("the header to go", async () => !(await isShown()));
+
+    const shows = (id: string) => page.run<boolean>(`!document.getElementById("${id}").hidden`);
+    equal([await shows("flight"), await shows("help")], [false, true]);
+    await page.press("w", "KeyW");
+    equal([await shows("flight"), await shows("help")], [true, false]);
+    const offer = () =>
+      page.run<string>(
+        "document.querySelector('#offers.shown') && document.getElementById('offer-1').textContent",
+      );
+    check((await until("an offer", offer)).length > 3, "the offer has no name");
+    await page.press("1", "Digit1");
+    await until("the offer to go", async () => !(await offer()));
+    // The mode with that key is left alone.
+    equal(await pressed(), "Hunted 5");
+    await page.press("Escape", "Escape");
+    equal(await shows("flight"), false);
+    await page.press("?");
 
     // A quiet hum with ten seconds of kicks at the start and at the end.
     await page.run(`{

@@ -7,6 +7,7 @@ use crate::happenings::{MOST_GROUPS, MOST_PREDATORS};
 use crate::hearing::WINDOW;
 use crate::mood::Mood;
 use crate::motion::SLICE;
+use crate::pilot::Keys;
 use crate::run::{Request, Run};
 use crate::score::{Score, ScoreReader, Section};
 use crate::start::{Clump, MOST_CLUMPS};
@@ -140,6 +141,32 @@ pub extern "C" fn grid_cells() -> u32 {
 #[unsafe(no_mangle)]
 pub extern "C" fn grid_half_width() -> f32 {
     grid::HALF_WIDTH
+}
+
+/// # Safety
+/// As for `form`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn fly(run: *mut Run, is_flying: bool) {
+    unsafe { &mut *run }.fly(is_flying);
+}
+
+/// # Safety
+/// As for `form`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn hold(run: *mut Run, forward: f32, right: f32, up: f32, is_boosted: bool) {
+    unsafe { &mut *run }.hold(Keys {
+        forward,
+        right,
+        up,
+        is_boosted,
+    });
+}
+
+/// # Safety
+/// As for `form`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn pick(run: *mut Run, index: usize) {
+    unsafe { &mut *run }.pick(index);
 }
 
 /// Where the page writes the newest sound before `hear`.

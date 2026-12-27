@@ -36,6 +36,8 @@ struct Visitor {
     stay: f32,
     is_here: bool,
     left: f64,
+    /// Whether the viewer asked for it or for its end, and for how many seconds more.
+    asked: Option<(bool, f64)>,
     /// 0 gone to 1 all there, before it is smoothed.
     level: f64,
 }
@@ -50,12 +52,20 @@ impl Visitor {
             stay,
             is_here: false,
             left: 0.0,
+            asked: None,
             level: 0.0,
         }
     }
 
     /// Moves on by `dt` seconds, there for `share` of the time. Returns whether it came just now.
     fn step(&mut self, dt: f64, share: f32) -> bool {
+        self.asked = self.asked.map(|(is_here, left)| (is_here, left - dt));
+        self.asked = self.asked.filter(|(_, left)| *left > 0.0);
+        let share = match self.asked {
+            Some((true, _)) => 1.0,
+            Some((false, _)) => 0.0,
+            None => share,
+        };
         self.left -= dt;
         let mut came = false;
         if self.left <= 0.0 {
@@ -85,6 +95,12 @@ impl Visitor {
             self.is_here = share <= 0.5;
             self.left = 0.0;
         }
+    }
+
+    /// Has it come, or go, and stay so for `seconds`.
+    fn ask(&mut self, is_here: bool, seconds: f64) {
+        self.asked = Some((is_here, seconds));
+        self.left = 0.0;
     }
 
     fn strength(&self) -> f32 {
@@ -132,6 +148,10 @@ pub struct Troubles {
     seconds: f64,
     groups: [Body; MOST_GROUPS],
     predators: [Body; MOST_PREDATORS],
+    /// How many smaller flocks the viewer asked for, while the split they asked for lasts.
+    asked_count: usize,
+    /// Seconds more that the smaller flocks roam far.
+    roaming: f64,
     /// How much each predator is there, 0 to 1.
     present: [f32; MOST_PREDATORS],
 }
@@ -140,6 +160,8 @@ impl Troubles {
     const LONGEST_STEP: f64 = 1.0 / 30.0;
     /// How far from the center the smaller flocks roam freely.
     const WALL: f32 = 0.75;
+    /// How long what the viewer asked for lasts.
+    const ASKED_SECONDS: f64 = 28.0;
 
     pub fn new(seed: u32) -> Self {
         let mut random = SeededRandom::new(seed ^ 0x35A1_77F3);
@@ -159,6 +181,8 @@ impl Troubles {
             seconds: 0.0,
             groups,
             predators: [Body::default(); MOST_PREDATORS],
+            asked_count: 2,
+            roaming: 0.0,
             present: [0.0; MOST_PREDATORS],
         };
         troubles.draw_wave();
@@ -181,6 +205,28 @@ impl Troubles {
     /// Has the wave roll past once every four beats of `beat` seconds.
     pub fn keep_time(&mut self, beat: f32) {
         self.wave_rate = TAU / (4.0 * f64::from(beat));
+    }
+
+    /// Splits the flock in `count`, or joins it again for None, whatever the mood.
+    pub fn split_in(&mut self, count: Option<usize>) {
+        self.split.ask(count.is_some(), Self::ASKED_SECONDS);
+        self.asked_count = count.unwrap_or(self.asked_count);
+        self.roaming = 0.0;
+    }
+
+    /// Has the smaller flocks go far and wide.
+    pub fn explore(&mut self) {
+        self.split_in(Some(3));
+        self.roaming = Self::ASKED_SECONDS;
+    }
+
+    pub fn hunt(&mut self, is_on: bool) {
+        self.hunt.ask(is_on, Self::ASKED_SECONDS);
+    }
+
+    pub fn send_wave(&mut self) {
+        self.draw_wave();
+        self.wave.ask(true, Self::ASKED_SECONDS);
     }
 
     pub fn step(&mut self, dt: f64, mood: Mood) -> Happenings {
@@ -207,7 +253,12 @@ impl Troubles {
         }
 
         let split = self.split.strength();
-        let group_count = 2 + (mood.division * (MOST_GROUPS - 2) as f32).round() as usize;
+        self.roaming -= dt;
+        let group_count = if self.split.asked.is_some() {
+            self.asked_count
+        } else {
+            2 + (mood.division * (MOST_GROUPS - 2) as f32).round() as usize
+        };
         let hunters = 1.0 + 2.0 * ((mood.energy - 0.55) / 0.35).clamp(0.0, 1.0);
         for (index, present) in self.present.iter_mut().enumerate() {
             let wanted = self.hunt.strength() * (hunters - index as f32).clamp(0.0, 1.0);
@@ -249,6 +300,11 @@ impl Troubles {
     /// Each roams on its own way, keeps off the others and near the middle, and flees.
     fn move_groups(&mut self, dt: f32, mood: Mood, count: usize) {
         let before = self.groups;
+        let (urge, wall) = if self.roaming > 0.0 {
+            (2.5, Self::WALL + 0.4)
+        } else {
+            (1.0, Self::WALL)
+        };
         for (index, group) in self.groups.iter_mut().enumerate() {
             let own = index as f64;
             let turn = |rate: f64| ((rate * (1.0 + 0.17 * own) * self.seconds) + 2.4 * own).sin();
@@ -257,17 +313,14 @@ impl Troubles {
                 0.5 * turn(0.23) as f32,
                 turn(0.27) as f32,
             ];
-            let mut force = scaled(roam, mix(0.12, 0.7, mood.energy));
+            let mut force = scaled(roam, urge * mix(0.12, 0.7, mood.energy));
             force = added(force, scaled(group.velocity, -0.8));
             let [x, y, z] = group.place;
             // A flatter space than a ball, as the frame is wider than high.
             force = added(force, scaled([x, 1.8 * y, z], -0.6));
             // A soft wall, or a chase would take it out of sight.
             let out = dot(group.place, group.place).sqrt();
-            force = added(
-                force,
-                scaled(group.place, -6.0 * (out - Self::WALL).max(0.0)),
-            );
+            force = added(force, scaled(group.place, -6.0 * (out - wall).max(0.0)));
             for other in before.iter().take(count) {
                 let (way, far) = group.from(other);
                 if far > 2e-3 {

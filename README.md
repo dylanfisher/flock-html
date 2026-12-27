@@ -4,11 +4,15 @@ A slow, endlessly changing flock of up to four million particles, drawn with Web
 picture of the Flock screensaver for macOS, as a web page.
 
 Needs a browser with WebGPU, and https unless it runs on this machine. The page opens with a help
-box; `?` shows and hides it.
+box, and the other controls come down when the pointer nears the top: modes, a pad to mix them on,
+and music to react to, from the computer, a microphone or a song.
 
 | Key | Does |
 |---|---|
-| `?` | Shows or hides the help and settings |
+| `?` | Shows or hides the help |
+| `1` – `6` | Modes |
+| `W` `A` `S` `D`, `Q` `E` | Fly: in and out, round, down and up. `Shift` builds up speed, `Esc` stops |
+| `1` `2` while flying | Picks one of the two effects on offer |
 | `Space` | Slows the flock to a stop, or sets it off again |
 | `N` | Eases to the next resting shape |
 | `F` | Full screen |

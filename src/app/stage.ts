@@ -1,4 +1,4 @@
-import type { Core, Glance, Run } from "../core/core.ts";
+import type { Core, Run } from "../core/core.ts";
 import { Budget, type Load, MOST_SLICES, openingSlices } from "../renderer/budget.ts";
 import { Flock } from "../renderer/flock.ts";
 import { GpuTimer } from "../renderer/gpu_timer.ts";
@@ -32,7 +32,7 @@ export class Stage {
   readonly #context: GPUCanvasContext;
   readonly #device: GPUDevice;
   readonly #format: GPUTextureFormat;
-  readonly #run: Run;
+  readonly run: Run;
   readonly #flock: Flock;
   readonly #budget: Budget;
   readonly #timer: GpuTimer;
@@ -121,7 +121,7 @@ export class Stage {
     this.#context = context;
     this.#device = device;
     this.#format = format;
-    this.#run = run;
+    this.run = run;
     this.#flock = flock;
     this.#budget = budget;
     this.#settings = settings;
@@ -148,32 +148,23 @@ export class Stage {
     };
   }
 
-  get glance(): Glance {
-    return this.#run.glance;
-  }
-
   /** Slows the flock to a stop, or sets it off again. Returns whether it is now paused. */
   togglePause(): boolean {
     this.#isPaused = !this.#isPaused;
     return this.#isPaused;
   }
 
-  /** Eases to the next resting shape. */
-  skip(): void {
-    this.#run.skip();
-  }
-
   apply(settings: Settings): void {
     const { slices, savesPower } = this.#settings;
     this.#settings = settings;
-    this.#run.setMood(settings.mood);
+    this.run.setMood(settings.mood);
     if (slices === settings.slices && savesPower === settings.savesPower) return;
     this.#budget.reset(mostSlices(settings));
     this.#isStale = true;
   }
 
   get #isStill(): boolean {
-    return this.#isPaused && this.#run.isStill;
+    return this.#isPaused && this.run.isStill;
   }
 
   /** How much to draw: what the viewer picked, or what the GPU has time for. */
@@ -199,7 +190,7 @@ export class Stage {
     const { width, height } = this.#fit(isCoarse ? 2 : 1);
     const frame = this.#context.getCurrentTexture().createView({ format: this.#format });
     const request = { dt: since / 1000, moves: !this.#isPaused, width, height };
-    this.#onFrame(this.#run, request.dt);
+    this.#onFrame(this.run, request.dt);
     this.#timer.submit((encoder, timestamps) => {
       this.#flock.encode(request, frame, encoder, timestamps);
     });
