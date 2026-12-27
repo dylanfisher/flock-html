@@ -21,6 +21,18 @@ and music to react to, from the computer, a microphone or a song.
 | `Space` | Slows the flock to a stop, or sets it off again |
 | `Enter` | Full screen |
 
+On a phone, or in a narrow window, the controls are a sheet that a button at the bottom brings up.
+
+| Gesture | Does |
+|---|---|
+| Drag, flick | Pushes what is under the finger along, or flings it |
+| Hold, then let go | Gathers the flock there, then springs it open |
+| Tap, tap twice | A flash there, and a new shape |
+| Pinch, then let go | Squeezes the flock, then bursts it. A split one joins again |
+| Spread two fingers | Splits the flock in two |
+| Twist, or slide two fingers | Swirls the flock, or turns the camera |
+| Tilt | Pours the flock to the low side. An iPhone asks first, from the "Use tilt" button |
+
 ## Develop
 
 | Task | Command |

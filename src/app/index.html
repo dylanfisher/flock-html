@@ -8,13 +8,29 @@
     <meta name="theme-color" content="#000000">
     <link rel="icon" href="data:,">
     <link rel="stylesheet" href="style.css">
+    <!-- Its media also tells the scripts when the page is compact. -->
+    <link
+      id="compact"
+      rel="stylesheet"
+      href="compact.css"
+      media="(hover: none), (pointer: coarse), (max-width: 760px)"
+    >
     <link rel="preload" href="core.wasm" as="fetch" type="application/wasm" crossorigin>
     <script type="module" src="main.js"></script>
   </head>
   <body>
     <canvas id="flock" aria-label="A slowly changing flock of particles"></canvas>
 
+    <p id="loading" role="status">Loading…</p>
     <p id="message" role="alert" hidden></p>
+
+    <p id="hint" role="status" hidden></p>
+    <nav id="bar" aria-label="Quick controls" hidden>
+      <button id="menu" type="button" aria-controls="controls" aria-expanded="false">
+        <span id="mode-name"></span>
+      </button>
+      <button id="tilt" type="button" hidden>Use tilt</button>
+    </nav>
 
     <header id="controls" aria-label="Controls">
       <div class="group">
@@ -48,6 +64,7 @@
           <button id="fullscreen" type="button">Full screen <kbd>Enter</kbd></button>
           <button id="keyboard-button" type="button">Keyboard <kbd>/</kbd></button>
           <button id="help-button" type="button">Help <kbd>?</kbd></button>
+          <button id="gestures" type="button">Gestures</button>
         </div>
         <div class="line">
           <label>Particles
@@ -88,7 +105,7 @@
       </div>
       <p>
         Play it like drums: press any key, and a diagram shows what each one does. With this box closed,
-        move to the top of the window, or tap the flock, for modes and settings.
+        move to the top of the window for modes and settings.
       </p>
       <p>
         It moves to music too. Share your computer’s audio there, or drop a song on the page: a song

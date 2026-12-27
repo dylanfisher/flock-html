@@ -1,12 +1,16 @@
 import { Core } from "../core/core.ts";
+import { compact } from "./compact.ts";
 import { Controls } from "./controls.ts";
 import { element } from "./dom.ts";
 import { HelpBox } from "./help_box.ts";
+import { Hints } from "./hints.ts";
 import { Keyboard } from "./keyboard.ts";
 import { Music } from "./music.ts";
 import { MusicBar } from "./music_bar.ts";
 import { loadSettings, saveSettings } from "./settings.ts";
 import { Stage } from "./stage.ts";
+import { Tilt } from "./tilt.ts";
+import { Touch } from "./touch.ts";
 
 /** A browser that keeps taking the GPU away gets a message rather than another try. */
 const MOST_STARTS = 3;
@@ -48,9 +52,11 @@ async function main(): Promise<void> {
         stage?.apply(settings);
       },
       toggleHelp: () => {
+        if (compact.matches) return hints.tellGestures();
         help.toggle();
         if (help.isOpen) keyboard.close();
       },
+      tellGestures: () => hints.tellGestures(),
       toggleKeyboard: () => keyboard.toggle(),
       closeBoxes: () => {
         help.close();
@@ -63,8 +69,14 @@ async function main(): Promise<void> {
     core.constants.sliceLength,
   );
 
+  const hints = new Hints();
+  new Tilt(() => stage?.run, (text) => hints.say(text));
+  new Touch(canvas, core.constants.fingers, () => stage?.run, () => controls.resume());
+
+  const loading = element("loading", HTMLElement);
   const start = async (): Promise<void> => {
     starts++;
+    loading.hidden = false;
     stage = await Stage.open(canvas, core, settings, (run, dt) => {
       music.step(run, dt);
       const { glance } = run;
@@ -79,8 +91,11 @@ async function main(): Promise<void> {
     // The viewer may have changed them while it started.
     stage.apply(settings);
     keyboard.start(stage.run);
+    loading.hidden = true;
+    element("bar", HTMLElement).hidden = false;
   };
   await start();
+  if (compact.matches) hints.tellGestures();
 }
 
 function fail(error: unknown): void {
@@ -93,6 +108,7 @@ function say(text: string): void {
   const message = element("message", HTMLElement);
   message.textContent = text;
   message.hidden = false;
+  for (const id of ["loading", "hint", "bar"]) element(id, HTMLElement).hidden = true;
   element("help", HTMLElement).hidden = true;
 }
 

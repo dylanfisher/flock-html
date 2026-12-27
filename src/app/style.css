@@ -30,7 +30,8 @@ body.idle {
 }
 
 canvas {
-  touch-action: manipulation;
+  /* The page takes every gesture on the flock itself. */
+  touch-action: none;
   display: block;
   width: 100vw;
   height: 100vh;
@@ -444,40 +445,6 @@ dd {
   }
 }
 
-@media (max-width: 760px) {
-  .key {
-    font-size: 7px;
-  }
-
-  .key b {
-    font-size: 11px;
-  }
-
-  .row {
-    gap: 8px;
-    padding-right: 0;
-  }
-
-  .row-name,
-  .camera-name {
-    display: none;
-  }
-
-  #controls {
-    flex-direction: column;
-    align-items: center;
-    gap: 12px;
-  }
-
-  #controls kbd {
-    display: none;
-  }
-
-  #modes button {
-    min-width: 0;
-  }
-}
-
 h1 {
   margin: 0;
   font-size: 16px;
@@ -587,6 +554,7 @@ kbd {
   font-variant-numeric: tabular-nums;
 }
 
+#loading,
 #message {
   position: fixed;
   inset: 0;
@@ -597,4 +565,16 @@ kbd {
   text-align: center;
   text-wrap: balance;
   font-size: 16px;
+}
+
+#loading {
+  color: var(--dim);
+  pointer-events: none;
+}
+
+/* Only a compact page has these. */
+#bar,
+#hint,
+#gestures {
+  display: none;
 }

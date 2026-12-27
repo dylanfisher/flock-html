@@ -20,6 +20,9 @@ interface Exports {
   fly(run: number, isFlying: boolean): void;
   hold(run: number, forward: number, right: number, up: number, isBoosted: boolean): void;
   play(run: number, part: number, isDown: boolean): void;
+  touch(run: number, index: number, x: number, y: number, isDown: boolean): void;
+  tip(run: number, right: number, top: number): void;
+  fingers(): number;
   change_music(run: number, score: number): void;
   start_score(rate: number, partLength: number): number;
   score_part(reading: number): number;
@@ -52,6 +55,8 @@ export interface CoreConstants {
   readonly soundLength: number;
   readonly mostGroups: number;
   readonly mostPredators: number;
+  /** The fingers a run follows at once. */
+  readonly fingers: number;
   readonly orbCount: number;
   readonly satelliteCount: number;
   /** The particles in a slice. The flock is a whole number of slices. */
@@ -167,6 +172,7 @@ export class Core {
       soundLength: core.sound_length(),
       mostGroups: core.most_groups(),
       mostPredators: core.most_predators(),
+      fingers: core.fingers(),
       orbCount: core.orb_count(),
       satelliteCount: core.satellite_count(),
       sliceLength: core.slice_length(),
@@ -312,6 +318,16 @@ export class Run {
   /** Strikes a part, or lets it go. */
   play(part: Part, isDown: boolean): void {
     this.#core.play(this.#run, PARTS.indexOf(part), isDown);
+  }
+
+  /** Puts finger `index` on the frame, `x` and `y` from -1 to 1 across and up, or lifts it. */
+  touch(index: number, x: number, y: number, isDown: boolean): void {
+    this.#core.touch(this.#run, index, x, y, isDown);
+  }
+
+  /** Tips the screen: how far down its right side and its top are, each from -1 to 1. */
+  tip(right: number, top: number): void {
+    this.#core.tip(this.#run, right, top);
   }
 
   /** Hears the newest sound, `dt` seconds after the last, `songSeconds` into the score's track. */

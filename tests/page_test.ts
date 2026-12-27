@@ -256,3 +256,65 @@ Deno.test({
     await stats(/^250 thousand particles · [1-9]\d* fps/);
   });
 });
+
+Deno.test({
+  name: "on a phone the page has a sheet and takes gestures",
+  sanitizeOps: false,
+  sanitizeResources: false,
+}, async () => {
+  await withPage(async (page) => {
+    await page.send("Emulation.setDeviceMetricsOverride", {
+      width: 390,
+      height: 700,
+      deviceScaleFactor: 2,
+      mobile: true,
+    });
+    await page.send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
+    const isSeen = (id: string) =>
+      page.run<boolean>(
+        `document.getElementById("${id}").checkVisibility({ visibilityProperty: true })`,
+      );
+    const touch = (type: string, ...at: [number, number][]) =>
+      page.send("Input.dispatchTouchEvent", {
+        type,
+        touchPoints: at.map(([x, y], id) => ({ x, y, id })),
+      });
+    const tap = async (id: string) => {
+      const [x, y] = await page.run<[number, number]>(`{
+        const { x, y, width, height } = document.getElementById("${id}").getBoundingClientRect();
+        [x + width / 2, y + height / 2];
+      }`);
+      await touch("touchStart", [x, y]);
+      await touch("touchEnd");
+    };
+
+    await until("the hint", () => isSeen("hint"));
+    equal([await isSeen("loading"), await isSeen("help"), await isSeen("controls")], [
+      false,
+      false,
+      false,
+    ]);
+
+    // Touching the flock plays it and brings nothing up.
+    await touch("touchStart", [150, 300]);
+    await touch("touchStart", [150, 300], [250, 300]);
+    for (let i = 1; i <= 10; i++) {
+      await touch("touchMove", [150 - 14 * i, 300], [250 + 13 * i, 300]);
+    }
+    await touch("touchEnd");
+    equal(await isSeen("controls"), false);
+    await until(
+      "the split",
+      () => page.run("document.getElementById('happenings').textContent.includes('splitting up')"),
+    );
+
+    await tap("menu");
+    await until(
+      "the sheet at the bottom",
+      () => page.run("document.getElementById('controls').getBoundingClientRect().bottom === 700"),
+    );
+    await touch("touchStart", [195, 40]);
+    await touch("touchEnd");
+    await until("the sheet to go", async () => !(await isSeen("controls")));
+  });
+});

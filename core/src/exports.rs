@@ -3,6 +3,7 @@
 
 use crate::glance::Glance;
 use crate::grid;
+use crate::hands::FINGERS;
 use crate::happenings::{MOST_GROUPS, MOST_PREDATORS};
 use crate::hearing::WINDOW;
 use crate::mood::Mood;
@@ -154,6 +155,27 @@ pub unsafe extern "C" fn hold(run: *mut Run, forward: f32, right: f32, up: f32, 
         up,
         is_boosted,
     });
+}
+
+/// `index` is under `fingers`, and `x` and `y` go from -1 to 1 across the frame and up it.
+///
+/// # Safety
+/// As for `form`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn touch(run: *mut Run, index: usize, x: f32, y: f32, is_down: bool) {
+    unsafe { &mut *run }.touch(index, [x, y], is_down);
+}
+
+/// # Safety
+/// As for `form`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn tip(run: *mut Run, right: f32, top: f32) {
+    unsafe { &mut *run }.tip([right, top]);
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn fingers() -> usize {
+    FINGERS
 }
 
 /// `part` is a place in `Part::ALL`.

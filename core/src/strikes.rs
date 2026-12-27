@@ -318,6 +318,16 @@ impl Strikes {
         self.thrown
     }
 
+    /// Lights a flash at `place`, where the viewer tapped.
+    pub fn tap(&mut self, place: Vec3) {
+        self.next_flash = (self.next_flash + 1) % FLASHES;
+        self.flashes[self.next_flash] = Spread {
+            age: 0.0,
+            size: 1.0,
+            place,
+        };
+    }
+
     /// Lights a flash within `reach` of the flock's heart.
     fn flash(&mut self, size: f32, heart: Vec3, reach: f32) {
         if size < Self::FAINTEST {

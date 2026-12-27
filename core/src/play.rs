@@ -148,10 +148,13 @@ impl Play {
             }
         } else if was_down && part == Part::Squeeze {
             // The longer it was drawn together, the harder it flies apart.
-            let burst = 0.2 + 0.8 * self.levels[at];
-            let level = &mut self.levels[Part::Burst as usize];
-            *level = level.max(burst);
+            self.burst(0.2 + 0.8 * self.levels[at]);
         }
+    }
+
+    pub fn burst(&mut self, strength: f32) {
+        let level = &mut self.levels[Part::Burst as usize];
+        *level = level.max(strength);
     }
 
     /// Sends a ripple out from the middle.

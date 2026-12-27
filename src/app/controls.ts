@@ -1,4 +1,5 @@
 import type { Mood } from "../core/core.ts";
+import { compact } from "./compact.ts";
 import { countText, element, onClick } from "./dom.ts";
 import { modeAt, MODES } from "./modes.ts";
 import { MoodPad } from "./mood_pad.ts";
@@ -6,9 +7,8 @@ import type { Settings } from "./settings.ts";
 
 /** How near the top edge the pointer brings the header down, in pixels. */
 const REACH = 90;
-/** How long the header stays once the pointer has left it, and after a tap. */
+/** How long the header stays once the pointer has left it. */
 const LINGER = 600;
-const TAP_LINGER = 5000;
 /** How long the pointer rests before it hides. */
 const IDLE_AFTER = 2500;
 
@@ -21,6 +21,7 @@ export interface Actions {
   togglePause(): boolean;
   change(settings: Settings): void;
   toggleHelp(): void;
+  tellGestures(): void;
   toggleKeyboard(): void;
   closeBoxes(): void;
   isHelpOpen(): boolean;
@@ -28,10 +29,15 @@ export interface Actions {
   onMode(name: string | undefined): void;
 }
 
-/** The header, which comes down when the pointer nears the top, and the keys. */
+/**
+ * The controls and the keys. In a wide window they are a header, which comes down when the pointer nears
+ * the top. In a compact one they are a sheet, which a button at the bottom brings up.
+ */
 export class Controls {
   readonly #actions: Actions;
   readonly #header = element("controls", HTMLElement);
+  readonly #menu = element("menu", HTMLButtonElement);
+  readonly #modeName = element("mode-name", HTMLElement);
   readonly #pause = element("pause", HTMLButtonElement);
   readonly #particles = element("particles", HTMLSelectElement);
   readonly #savesPower = element("saves-power", HTMLInputElement);
@@ -75,6 +81,11 @@ export class Controls {
       this.#actions.toggleHelp();
       this.#hide();
     });
+    onClick(this.#menu, () => this.#reveal());
+    onClick(element("gestures", HTMLButtonElement), () => {
+      this.#hide();
+      this.#actions.tellGestures();
+    });
     for (const control of [this.#particles, this.#savesPower]) {
       control.addEventListener("change", () => {
         const { value } = this.#particles;
@@ -87,10 +98,8 @@ export class Controls {
 
     addEventListener("keydown", (event) => this.#pressed(event));
     addEventListener("pointermove", (event) => this.#moved(event));
-    element("flock", HTMLCanvasElement).addEventListener("pointerdown", (event) => {
-      // A finger has no hover, so a tap on the flock does instead.
-      if (event.pointerType === "touch") this.#reveal(TAP_LINGER);
-    });
+    element("flock", HTMLCanvasElement).addEventListener("pointerdown", () => this.#hide());
+    compact.addEventListener("change", () => this.#hide());
     this.#header.addEventListener("focusin", () => this.#reveal());
     this.#header.addEventListener("focusout", () => this.#leave(LINGER));
   }
@@ -109,6 +118,7 @@ export class Controls {
     this.#pad.show(mood);
     const at = modeAt(mood)?.name;
     this.#actions.onMode(at);
+    this.#modeName.textContent = at ?? "Custom";
     for (const [name, button] of this.#modes) button.ariaPressed = String(name === at);
   }
 
@@ -134,7 +144,10 @@ export class Controls {
       event.preventDefault();
       return this.#actions.toggleKeyboard();
     }
-    if (event.key === "Escape") return this.#actions.closeBoxes();
+    if (event.key === "Escape") {
+      if (compact.matches) this.#hide();
+      return this.#actions.closeBoxes();
+    }
     // The rest belong to a control that has the focus, which they press.
     if (event.target instanceof HTMLElement && event.target.matches("button, input, select")) {
       return;
@@ -150,7 +163,7 @@ export class Controls {
     document.body.classList.remove("idle");
     clearTimeout(this.#idle);
     this.#idle = setTimeout(() => document.body.classList.add("idle"), IDLE_AFTER);
-    if (event.pointerType === "touch") return;
+    if (event.pointerType === "touch" || compact.matches) return;
     const isOver = event.target instanceof Node && this.#header.contains(event.target);
     // The help box reaches the top, and the header would cover it.
     const isNear = event.clientY < REACH && !this.#actions.isHelpOpen();
@@ -158,17 +171,17 @@ export class Controls {
     else this.#leave(LINGER);
   }
 
-  /** Brings the header down, for `linger` milliseconds if that is given. */
-  #reveal(linger?: number): void {
+  #reveal(): void {
     clearTimeout(this.#hiding);
     this.#hiding = 0;
     this.#header.classList.add("shown");
-    if (linger !== undefined) this.#leave(linger);
+    this.#menu.ariaExpanded = "true";
   }
 
   /** Puts the header away in `linger` milliseconds, unless something in it is in use then. */
   #leave(linger: number): void {
-    if (this.#hiding !== 0) return;
+    // A sheet stays until the viewer goes back to the flock.
+    if (this.#hiding !== 0 || compact.matches) return;
     this.#hiding = setTimeout(() => {
       this.#hiding = 0;
       if (!this.#header.matches(":has(:focus-visible, select:focus)")) {
@@ -179,6 +192,7 @@ export class Controls {
 
   #hide(): void {
     this.#header.classList.remove("shown");
+    this.#menu.ariaExpanded = "false";
   }
 }
 

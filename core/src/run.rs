@@ -1,5 +1,6 @@
 use crate::director::{Direction, Director};
 use crate::glance::Glance;
+use crate::hands::{Asked, Hands};
 use crate::happenings::{Happenings, MOST_GROUPS, Troubles};
 use crate::hearing::{Heard, Hearing, WINDOW};
 use crate::mood::Mood;
@@ -12,7 +13,7 @@ use crate::settle::Settle;
 use crate::start::{Clump, MOST_CLUMPS, clumps};
 use crate::strikes::Strikes;
 use crate::uniforms::Uniforms;
-use crate::vector::scaled;
+use crate::vector::{added, scaled, with_w};
 use crate::wander::Wander;
 
 /// What one frame of the page asks for.
@@ -47,6 +48,10 @@ pub struct Run {
     pilot: Pilot,
     keys: Keys,
     play: Play,
+    hands: Hands,
+    /// The last picture shown, which is what the viewer touches, and its frame's shape.
+    shown: Picture,
+    aspect: f32,
     /// Which of the ways to split the viewer picked last.
     split: Part,
     /// Whether the camera belongs to one of the smaller flocks and not to the middle.
@@ -94,6 +99,9 @@ impl Run {
             pilot: Pilot::default(),
             keys: Keys::default(),
             play: Play::default(),
+            hands: Hands::default(),
+            shown: opening,
+            aspect: 16.0 / 9.0,
             split: Part::Split,
             follows: false,
             motion,
@@ -135,6 +143,10 @@ impl Run {
         let share = 1.0 - (-stepped / Self::MOOD_SECONDS).exp();
         let mut direction = self.direct(stepped);
         self.play.conduct(&mut direction);
+        self.aspect = request.width / request.height;
+        let (handled, asked) = self.hands.step(request.dt, &self.shown, self.aspect);
+        self.answer(asked);
+        direction.gather = direction.gather.max(asked.gather);
         let wanted = direction.mood(self.wanted);
         self.mood = self.mood.mixed(wanted, share as f32);
         let mut picture = self.wander.step(dt, self.mood);
@@ -145,7 +157,9 @@ impl Run {
         let Heard {
             kick, snare, hat, ..
         } = direction.heard;
-        happenings.music = [self.play.level(Part::Swirl), direction.burst, 0.0, 0.0];
+        let swirl = added(asked.swirl, [0.0, self.play.level(Part::Swirl), 0.0]);
+        happenings.music = with_w(swirl, direction.burst);
+        happenings.handled = handled;
         let [x, y, z, _] = happenings.groups[0];
         // In a split flock the middle is empty.
         let heart = scaled([x, y, z], happenings.strengths[0]);
@@ -166,9 +180,38 @@ impl Run {
         self.uniforms = self.motion.step(&picture, happenings, dt, frame);
     }
 
+    /// Does what the hands asked for beyond their own pull.
+    fn answer(&mut self, asked: Asked) {
+        for place in asked.taps.into_iter().flatten() {
+            self.strikes.tap(place);
+        }
+        if asked.burst > 0.0 {
+            self.play.burst(asked.burst);
+        }
+        if let Some(is_split) = asked.split
+            && is_split != self.troubles.is_split()
+        {
+            self.split = Part::Split;
+            self.troubles.split_in(is_split.then_some(2));
+        }
+        if asked.wants_new_shape {
+            self.play(Part::Shape, true);
+        }
+    }
+
+    /// Puts finger `index` on the frame at `at`, from -1 to 1 across and up, or lifts it.
+    pub fn touch(&mut self, index: usize, at: [f32; 2], is_down: bool) {
+        self.hands.touch(index, at, is_down, self.aspect);
+    }
+
+    /// Tips the screen, as `Hands::tip`.
+    pub fn tip(&mut self, lean: [f32; 2]) {
+        self.hands.tip(lean);
+    }
+
     /// Whether the last step left the flock still, so the next frame would be the same.
     pub fn is_still(&self) -> bool {
-        self.settle.is_still() && self.pilot.is_idle()
+        self.settle.is_still() && self.pilot.is_idle() && self.hands.is_idle()
     }
 
     fn direct(&mut self, dt: f64) -> Direction {
@@ -190,6 +233,8 @@ impl Run {
         let focus = if self.follows { [x, y, z] } else { [0.0; 3] };
         self.pilot.step(dt, self.keys, focus, picture);
         self.glance.momentum = self.pilot.momentum;
+        self.hands.turn(picture);
+        self.shown = *picture;
     }
 
     /// Hands the camera to the viewer, or takes it back.

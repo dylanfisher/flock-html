@@ -130,13 +130,13 @@ fn predatorPush(p: vec3f, predator: vec4f) -> vec4f {
 // The music's: a drop throws the flock out from its middle, and before one it is drawn together. The
 // viewer's swirl turns it.
 fn musicPull(p: vec3f) -> vec4f {
-    let swirl = u.happenings.music.x;
-    let burst = u.happenings.music.y;
+    let swirl = u.happenings.music.xyz;
+    let burst = u.happenings.music.w;
     let gather = u.happenings.lift.w;
     let out = p / max(length(p), 0.05);
-    let twist = 3.5 * swirl * cross(vec3f(0.0, 1.0, 0.0), p);
+    let twist = 3.5 * cross(swirl, p);
     return vec4f(7.0 * burst * out + twist - 2.2 * gather * p,
-                 1.3 * swirl + 4.0 * burst + 0.8 * gather);
+                 1.3 * length(swirl) + 4.0 * burst + 0.8 * gather);
 }
 
 // What the kicks' waves do at a place: `push` as a pull, `light` where a front is, and `dark` the
@@ -207,6 +207,34 @@ fn rippleAt(p: vec3f) -> f32 {
     return strength;
 }
 
+// What the viewer's hands do at a place: a pull as the others, and a light. A finger reaches all that
+// lies under it, from the eye on. It carries that along, and draws the flock to it or pushes it off.
+struct Handling { pull: vec4f, light: f32 }
+
+fn handledAt(p: vec3f) -> Handling {
+    let handled = u.happenings.handled;
+    var found = Handling(handled.lean, 0.0);
+    for (var i = 0u; i < fingerCount; i++) {
+        let moved = handled.moves[i];
+        if (moved.w <= 0.0) { continue; }
+        let place = handled.places[i];
+        let way = normalize(place.xyz - handled.eye.xyz);
+        let off = p - handled.eye.xyz;
+        let aside = length(off - dot(off, way) * way);
+        let under = exp(-(aside / 0.3) * (aside / 0.3));
+        let toward = place.xyz - p;
+        let far = length(toward);
+        // It draws from further off than it pushes.
+        let reach = select(0.45, 0.9, place.w > 0.0);
+        let drawn = 7.0 * place.w * exp(-(far / reach) * (far / reach));
+        found.pull += vec4f(
+            12.0 * under * moved.xyz + drawn * toward / max(far, 0.12),
+            1.2 * under * length(moved.xyz) / u.speed.x + 0.8 * abs(drawn));
+        found.light += moved.w * (1.6 * under + 0.12 * abs(drawn));
+    }
+    return found;
+}
+
 // The viewer's ripples throw what they pass outward.
 fn ripplePull(p: vec3f) -> vec4f {
     return rippleAt(p) * vec4f(13.0 * p / max(length(p), 0.05), 6.0);
@@ -225,7 +253,8 @@ fn fillFields(@builtin(global_invocation_id) at: vec3u) {
 
     let flow = flowAt(center, u.flowPhase.xyz, u.flow.x);
     let waves = wavesAt(center);
-    let lit = waves.light + flashesAt(center) + 2.5 * rippleAt(center);
+    let handling = handledAt(center);
+    let lit = waves.light + flashesAt(center) + 2.5 * rippleAt(center) + handling.light;
     textureStore(flows, at, vec4f(flow, (1.0 - waves.dark) * (1.0 + lit) - 1.0));
 
     // The wind blows one way in one layer and back in the next, so it draws the flock out without
@@ -259,7 +288,7 @@ fn fillFields(@builtin(global_invocation_id) at: vec3u) {
         let room = 1.0 - smoothstep(0.5 * u.steer.y, 1.2 * u.steer.y, density);
         pull += u.slime.x * room * u.speed.x * 4.0 * climb / (length(climb) + 0.2);
     }
-    var stir = musicPull(center) + waves.push + ripplePull(center);
+    var stir = musicPull(center) + waves.push + handling.pull + ripplePull(center);
     if (u.happenings.strengths.x > 0.0) { stir += splitPull(center); }
     if (u.happenings.strengths.y > 0.0) { stir += wavePull(center); }
     for (var i = 0u; i < mostPredators; i++) {

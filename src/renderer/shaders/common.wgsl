@@ -1,6 +1,6 @@
 // What every pass shares: the uniforms, the grid and the random numbers. `shaders.ts` puts the
 // constants that the core decides (gridCells, gridHalfWidth, orbCount, satelliteCount,
-// mostClumps, mostGroups, mostPredators) before it.
+// mostClumps, mostGroups, mostPredators, fingerCount) before it.
 
 // The satellites' share of the particles.
 const satelliteShare = 0.2;
@@ -24,6 +24,14 @@ struct Struck {
     hats: array<vec4f, 2>,
 }
 
+// Laid out as `core/src/hands.rs`.
+struct Handled {
+    eye: vec4f,
+    lean: vec4f,
+    places: array<vec4f, fingerCount>,
+    moves: array<vec4f, fingerCount>,
+}
+
 // Laid out as `core/src/happenings.rs`.
 struct Happenings {
     strengths: vec4f,
@@ -35,6 +43,7 @@ struct Happenings {
     predators: array<vec4f, mostPredators>,
     groups: array<vec4f, mostGroups>,
     struck: Struck,
+    handled: Handled,
 }
 
 // Laid out as `core/src/uniforms.rs`, which says what each value is.

@@ -1,0 +1,168 @@
+/* The page on a phone, or in a narrow window: the controls are a sheet at the bottom, in reach of a
+   thumb, and a word on the gestures stands in for the help box and the keyboard. */
+
+body {
+  overscroll-behavior: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+#help,
+#keyboard,
+#keyboard-button,
+#help-button,
+#auto-camera,
+kbd {
+  display: none;
+}
+
+#bar {
+  position: fixed;
+  right: 0;
+  bottom: max(16px, env(safe-area-inset-bottom));
+  left: 0;
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  pointer-events: none;
+}
+
+#bar button {
+  min-height: 44px;
+  padding: 0 20px;
+  border-radius: 22px;
+  background: rgb(16 16 18 / 70%);
+  pointer-events: auto;
+}
+
+#menu::before {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin: 0 10px 3px 0;
+  border: solid var(--dim);
+  border-width: 2px 0 0 2px;
+  content: "";
+  rotate: 45deg;
+  translate: 0 4px;
+}
+
+#hint {
+  position: fixed;
+  right: 24px;
+  bottom: calc(max(16px, env(safe-area-inset-bottom)) + 60px);
+  left: 24px;
+  display: block;
+  margin: 0;
+  text-align: center;
+  text-shadow: 0 0 6px #000, 0 0 2px #000;
+  font-size: 17px;
+  pointer-events: none;
+}
+
+#controls {
+  top: auto;
+  bottom: 0;
+  flex-direction: column;
+  gap: 16px;
+  max-width: 480px;
+  max-height: 100dvh;
+  margin: 0 auto;
+  overflow-y: auto;
+  padding: var(--gap) max(var(--gap), env(safe-area-inset-right))
+    max(var(--gap), env(safe-area-inset-bottom)) max(var(--gap), env(safe-area-inset-left));
+  border-width: 1px 1px 0;
+  border-radius: 16px 16px 0 0;
+  background: rgb(16 16 18 / 90%);
+}
+
+/* The sheet lies over them. */
+body:has(#controls.shown) :is(#bar, #hint) {
+  visibility: hidden;
+}
+
+#gestures {
+  display: block;
+}
+
+#controls:not(.shown) {
+  transform: translateY(100%);
+  visibility: hidden;
+}
+
+#controls button,
+#controls select {
+  min-height: 44px;
+}
+
+.group {
+  flex-direction: column;
+  flex-wrap: nowrap;
+  gap: 12px;
+}
+
+#modes {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+}
+
+#modes button {
+  min-width: 0;
+}
+
+#music {
+  flex: none;
+}
+
+#actions,
+#music-sources {
+  flex: 1;
+  flex-wrap: nowrap;
+}
+
+#controls #actions button {
+  flex: 1 1 auto;
+  padding: 0 6px;
+}
+
+#music-sources .dim {
+  display: none;
+}
+
+#music-sources button {
+  flex: 1;
+}
+
+/* The pad is the quickest way to play with the mood, so it comes first and is as wide as it can be. */
+.mood {
+  order: -1;
+  grid-template-columns: auto 1fr;
+}
+
+#pad {
+  height: 120px;
+}
+
+/* On its side a phone has no height to spare, so the two parts go next to each other. */
+@media (orientation: landscape) and (max-height: 500px) {
+  #controls {
+    flex-direction: row;
+    max-width: 860px;
+  }
+
+  .mood,
+  .group {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  .mood {
+    align-content: stretch;
+    grid-template-rows: 1fr auto;
+  }
+
+  #pad {
+    height: 100%;
+  }
+}

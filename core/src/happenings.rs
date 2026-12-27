@@ -1,5 +1,6 @@
 use std::f64::consts::TAU;
 
+use crate::hands::Handled;
 use crate::mood::Mood;
 use crate::seeded_random::SeededRandom;
 use crate::strikes::Struck;
@@ -21,7 +22,7 @@ pub struct Happenings {
     pub wave: Vec4,
     /// The way the wave lifts, square to that, and how far the flock is drawn together.
     pub lift: Vec4,
-    /// How hard the flock is swirled, and a drop as it lands.
+    /// The axis the flock is swirled around, as long as it is quick, and a drop as it lands.
     pub music: Vec4,
     /// How far out each ripple the viewer struck is, and the color they wash the flock with.
     pub ripples: Vec4,
@@ -32,6 +33,8 @@ pub struct Happenings {
     pub groups: [Vec4; MOST_GROUPS],
     /// What the drums do.
     pub struck: Struck,
+    /// What the viewer's hands do.
+    pub handled: Handled,
 }
 
 /// Something that comes, lasts a while and goes, again and again.
