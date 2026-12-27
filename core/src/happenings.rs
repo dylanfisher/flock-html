@@ -22,6 +22,9 @@ pub struct Happenings {
     pub lift: Vec4,
     /// The kick, the snare and the hat as they strike, and a drop as it lands.
     pub music: Vec4,
+    /// How far out each ripple the viewer struck is, and the color they wash the flock with.
+    pub ripples: Vec4,
+    pub wash: Vec4,
     /// Where each predator is, and how much it is feared.
     pub predators: [Vec4; MOST_PREDATORS],
     /// Where the smaller flocks gather. The w is 0 for those there are not.
@@ -101,6 +104,10 @@ impl Visitor {
     fn ask(&mut self, is_here: bool, seconds: f64) {
         self.asked = Some((is_here, seconds));
         self.left = 0.0;
+    }
+
+    fn is_coming(&self) -> bool {
+        self.asked.map_or(self.is_here, |(is_here, _)| is_here)
     }
 
     fn strength(&self) -> f32 {
@@ -224,9 +231,13 @@ impl Troubles {
         self.hunt.ask(is_on, Self::ASKED_SECONDS);
     }
 
-    pub fn send_wave(&mut self) {
-        self.draw_wave();
-        self.wave.ask(true, Self::ASKED_SECONDS);
+    /// Whether the flock is split or on its way there.
+    pub fn is_split(&self) -> bool {
+        self.split.is_coming()
+    }
+
+    pub fn is_hunted(&self) -> bool {
+        self.hunt.is_coming()
     }
 
     pub fn step(&mut self, dt: f64, mood: Mood) -> Happenings {

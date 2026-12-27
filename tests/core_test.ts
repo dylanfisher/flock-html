@@ -20,7 +20,7 @@ Deno.test("a skip shows both shapes until the ease is over", async () => {
     }
   };
   step(45);
-  run.skip();
+  run.play("Shape", true);
   step(2);
   equal(run.glance.from, "Haze");
   check(run.glance.shape !== "Haze", "the shape is still the old one");

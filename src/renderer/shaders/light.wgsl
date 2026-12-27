@@ -47,6 +47,8 @@ fn particleLight(number: f32, speed: f32, density: f32, depth: f32) -> vec3f {
     let end = select(u.farTint, u.nearTint, far < 0.5);
     color = mix(color, end.rgb * brightestOf(color), end.w * abs(2.0 * far - 1.0));
     color = heated(color, 0.37 * smoothstep(0.72, 1.0, saturate(rate)) * crowd);
+    let wash = u.happenings.wash;
+    color = mix(color, wash.rgb * brightestOf(color), wash.w);
     // A few particles have most of the light. The mean of this over the numbers is 1.
     let law = (u.look.z + 1.0) * pow(max(number, 1e-3), u.look.z);
     // A few others glint with each hat.

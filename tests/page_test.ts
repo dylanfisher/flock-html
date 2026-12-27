@@ -71,10 +71,18 @@ class Page {
     return (result as { value: T }).value;
   }
 
-  async press(key: string, code = ""): Promise<void> {
+  async hold(key: string, code = ""): Promise<void> {
     const text = key.length === 1 ? key : "";
     await this.send("Input.dispatchKeyEvent", { type: "keyDown", key, code, text });
+  }
+
+  async release(key: string, code = ""): Promise<void> {
     await this.send("Input.dispatchKeyEvent", { type: "keyUp", key, code });
+  }
+
+  async press(key: string, code = ""): Promise<void> {
+    await this.hold(key, code);
+    await this.release(key, code);
   }
 
   close(): void {
@@ -149,10 +157,16 @@ Deno.test({
     await page.press(" ");
     await stats(/ fps/);
 
-    const pressed = () => page.run("document.querySelector('[aria-pressed=true]')?.textContent");
+    const pressed = () =>
+      page.run("document.querySelector('#modes [aria-pressed=true]')?.textContent");
     equal(await pressed(), "Roaming 3");
-    await page.press("5");
+    await page.press("5", "Digit5");
     equal(await pressed(), "Hunted 5");
+    const shows = (id: string) => page.run<boolean>(`!document.getElementById("${id}").hidden`);
+    // Playing a key opens the diagram in place of the help box, and the other way round.
+    equal([await shows("keyboard"), await shows("help")], [true, false]);
+    await page.press("?");
+    equal([await shows("keyboard"), await shows("help")], [false, true]);
     await until(
       "a predator",
       () => page.run("document.getElementById('happenings').textContent.includes('predators')"),
@@ -165,26 +179,34 @@ Deno.test({
     equal(await isShown(), false);
     const move = (y: number) =>
       page.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: 500, y });
+    // The header would cover the help box, so it waits until that is closed.
     await move(20);
+    equal(await isShown(), false);
+    await page.press("Escape");
+    await move(21);
     await until("the header", isShown);
     await move(500);
     await until("the header to go", async () => !(await isShown()));
 
-    const shows = (id: string) => page.run<boolean>(`!document.getElementById("${id}").hidden`);
-    equal([await shows("flight"), await shows("help")], [false, true]);
+    const isDown = (part: string) =>
+      page.run<boolean>(`document.querySelector('[data-part="${part}"]').matches(".down")`);
+    await page.hold("k", "KeyK");
+    await page.hold("r", "KeyR");
+    equal([await isDown("Squeeze"), await isDown("Red"), await isDown("Kick")], [
+      true,
+      true,
+      false,
+    ]);
+    await page.release("k", "KeyK");
+    await page.release("r", "KeyR");
+    equal([await isDown("Squeeze"), await isDown("Red")], [false, false]);
+
+    const isAuto = () => page.run("document.getElementById('auto-camera').ariaPressed");
+    equal(await isAuto(), "true");
     await page.press("w", "KeyW");
-    equal([await shows("flight"), await shows("help")], [true, false]);
-    const offer = () =>
-      page.run<string>(
-        "document.querySelector('#offers.shown') && document.getElementById('offer-1').textContent",
-      );
-    check((await until("an offer", offer)).length > 3, "the offer has no name");
-    await page.press("1", "Digit1");
-    await until("the offer to go", async () => !(await offer()));
-    // The mode with that key is left alone.
-    equal(await pressed(), "Hunted 5");
-    await page.press("Escape", "Escape");
-    equal(await shows("flight"), false);
+    equal(await isAuto(), "false");
+    await page.press("z", "KeyZ");
+    equal(await isAuto(), "true");
     await page.press("?");
 
     // A quiet hum with ten seconds of kicks at the start and at the end.

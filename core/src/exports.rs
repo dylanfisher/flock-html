@@ -8,6 +8,7 @@ use crate::hearing::WINDOW;
 use crate::mood::Mood;
 use crate::motion::SLICE;
 use crate::pilot::Keys;
+use crate::play::Part;
 use crate::run::{Request, Run};
 use crate::score::{Score, ScoreReader, Section};
 use crate::start::{Clump, MOST_CLUMPS};
@@ -58,13 +59,6 @@ pub unsafe extern "C" fn is_still(run: *const Run) -> bool {
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn set_mood(run: *mut Run, energy: f32, division: f32) {
     unsafe { &mut *run }.set_mood(Mood { energy, division });
-}
-
-/// # Safety
-/// As for `form`.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn skip(run: *mut Run) {
-    unsafe { &mut *run }.skip();
 }
 
 /// # Safety
@@ -162,11 +156,13 @@ pub unsafe extern "C" fn hold(run: *mut Run, forward: f32, right: f32, up: f32, 
     });
 }
 
+/// `part` is a place in `Part::ALL`.
+///
 /// # Safety
 /// As for `form`.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn pick(run: *mut Run, index: usize) {
-    unsafe { &mut *run }.pick(index);
+pub unsafe extern "C" fn play(run: *mut Run, part: usize, is_down: bool) {
+    unsafe { &mut *run }.play(Part::ALL[part], is_down);
 }
 
 /// Where the page writes the newest sound before `hear`.

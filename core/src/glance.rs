@@ -27,10 +27,8 @@ pub struct Glance {
     /// The music as it is heard: how loud, and each kick as it strikes.
     pub level: f32,
     pub kick: f32,
-    /// What a flying viewer has built up by the boost, 0 to 1, and the two effects on offer as
-    /// places in `Effect::ALL`, or -1.
+    /// What a flying viewer has built up by the boost, 0 to 1.
     pub momentum: f32,
-    pub offers: [f32; 2],
     /// The palette's three colors as a screen takes them, the brightest channel of each at 1.
     pub colors: [[f32; 3]; 3],
 }
@@ -77,7 +75,6 @@ impl Glance {
             level: 0.0,
             kick: 0.0,
             momentum: 0.0,
-            offers: [-1.0; 2],
             colors: std::array::from_fn(|i| mixed(from[i], to[i], picture.palette_share)),
         }
     }

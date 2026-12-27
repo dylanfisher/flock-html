@@ -37,13 +37,13 @@ pub struct RestSequence {
     length: f64,
     ease: f64,
     elapsed: f64,
-    /// Whether the viewer asked for the next rest.
-    skips: bool,
+    /// How long the ease to the next rest is to take, if it was asked for.
+    skip: Option<f64>,
 }
 
 impl RestSequence {
-    /// The ease to a rest the viewer asked for, short enough to see that something happened.
-    pub const SKIP_EASE_SECONDS: f64 = 8.0;
+    /// How much faster an ease under way goes once the next one is asked for.
+    const HURRY: f64 = 6.0;
 
     pub fn new(seed: u32, visits: Visits) -> Self {
         let mut random = SeededRandom::new(seed);
@@ -63,7 +63,7 @@ impl RestSequence {
             length,
             ease,
             elapsed: 0.0,
-            skips: false,
+            skip: None,
         }
     }
 
@@ -80,19 +80,26 @@ impl RestSequence {
         self.length
     }
 
-    /// Goes to the next rest now, or once the ease under way is done: an ease mixes two rests,
-    /// and leaving it early would jump.
-    pub fn skip(&mut self) {
-        self.skips = true;
+    /// Goes to the next rest now, in `seconds`. An ease under way is hurried to its end first: it
+    /// mixes two rests, and leaving it early would jump.
+    pub fn skip(&mut self, seconds: f64) {
+        self.skip = Some(seconds);
     }
 
     pub fn step(&mut self, dt: f64) -> Rest {
-        self.elapsed += dt;
-        if self.skips && self.elapsed >= self.ease {
+        // The first rest has none to ease from.
+        let is_easing = self.elapsed < self.ease && self.kind != self.last_kind;
+        if let Some(seconds) = self.skip.filter(|_| !is_easing) {
             self.start_next();
             self.elapsed = 0.0;
-            self.ease = Self::SKIP_EASE_SECONDS;
-        } else if self.elapsed >= self.length {
+            self.ease = seconds;
+        }
+        self.elapsed += if self.skip.is_some() {
+            Self::HURRY * dt
+        } else {
+            dt
+        };
+        if self.elapsed >= self.length {
             self.elapsed -= self.length;
             self.start_next();
         }
@@ -103,7 +110,7 @@ impl RestSequence {
     }
 
     fn start_next(&mut self) {
-        self.skips = false;
+        self.skip = None;
         if self.bag.is_empty() {
             self.bag = Self::shuffled(Some(self.kind), &mut self.random);
         }

@@ -29,6 +29,10 @@ export class HelpBox {
     }, SHOW_EVERY);
   }
 
+  get isOpen(): boolean {
+    return !this.#box.hidden;
+  }
+
   toggle(): void {
     this.#box.hidden = !this.#box.hidden;
   }

@@ -1,5 +1,4 @@
 use crate::director::{Direction, Director};
-use crate::effects::{Effect, Now, Offers, Throw};
 use crate::glance::Glance;
 use crate::happenings::{Happenings, MOST_GROUPS, Troubles};
 use crate::hearing::{Heard, Hearing, WINDOW};
@@ -7,6 +6,7 @@ use crate::mood::Mood;
 use crate::motion::{Frame, Motion};
 use crate::picture::Picture;
 use crate::pilot::{Keys, Pilot};
+use crate::play::{Part, Play};
 use crate::score::Score;
 use crate::settle::Settle;
 use crate::start::{Clump, MOST_CLUMPS, clumps};
@@ -43,8 +43,9 @@ pub struct Run {
     song_seconds: f32,
     pilot: Pilot,
     keys: Keys,
-    offers: Offers,
-    throw: Throw,
+    play: Play,
+    /// Which of the ways to split the viewer picked last.
+    split: Part,
     /// Whether the camera belongs to one of the smaller flocks and not to the middle.
     follows: bool,
     motion: Motion,
@@ -65,6 +66,8 @@ impl Run {
     const LONGEST_FADE: f64 = 0.25;
     /// How long a change of mood takes to be two thirds done.
     const MOOD_SECONDS: f64 = 1.5;
+    /// How long a new shape the viewer strikes takes to form.
+    const SHAPE_SECONDS: f64 = 3.0;
 
     /// `seed` picks the wander, and `flock_seed` where the particles start.
     pub fn new(seed: u32, flock_seed: u32) -> Self {
@@ -86,8 +89,8 @@ impl Run {
             song_seconds: 0.0,
             pilot: Pilot::default(),
             keys: Keys::default(),
-            offers: Offers::new(seed),
-            throw: Throw::default(),
+            play: Play::default(),
+            split: Part::Split,
             follows: false,
             motion,
             settle: Settle::new(),
@@ -113,8 +116,10 @@ impl Run {
 
     /// Moves on to the next frame.
     pub fn step(&mut self, request: Request) {
-        let dt = self.settle.step(request.dt, request.moves);
-        self.shown_seconds += dt.clamp(0.0, Self::LONGEST_FADE);
+        let settled = self.settle.step(request.dt, request.moves);
+        self.play.step(settled.clamp(0.0, Wander::LONGEST_STEP));
+        let dt = settled * self.play.pace();
+        self.shown_seconds += settled.clamp(0.0, Self::LONGEST_FADE);
         let fade = (self.shown_seconds / Self::FADE_SECONDS).min(1.0) as f32;
         let frame = Frame {
             width: request.width,
@@ -125,13 +130,12 @@ impl Run {
         let stepped = dt.clamp(0.0, Wander::LONGEST_STEP);
         let share = 1.0 - (-stepped / Self::MOOD_SECONDS).exp();
         let mut direction = self.direct(stepped);
-        self.throw.step(stepped);
-        direction.gather = direction.gather.max(self.throw.gather);
-        direction.burst = direction.burst.max(self.throw.burst);
+        self.play.conduct(&mut direction);
         let wanted = direction.mood(self.wanted);
         self.mood = self.mood.mixed(wanted, share as f32);
         let mut picture = self.wander.step(dt, self.mood);
         direction.direct(&mut picture);
+        self.play.paint(&mut picture);
         self.troubles.want(wanted);
         let mut happenings = self.troubles.step(stepped, self.mood);
         let Heard {
@@ -139,6 +143,10 @@ impl Run {
         } = direction.heard;
         happenings.music = [kick, snare, hat, direction.burst];
         happenings.lift[3] = direction.gather;
+        let wave = &mut happenings.strengths[1];
+        *wave = wave.max(1.6 * self.play.level(Part::Wave));
+        happenings.ripples = self.play.ripples();
+        happenings.wash = self.play.wash();
         self.glance = self.wander.glance(&picture, happenings);
         // By the page's time and not the flock's, so a viewer can fly round a paused flock.
         self.fly_on(request.dt, happenings, &mut picture);
@@ -155,7 +163,7 @@ impl Run {
         let place = self.score.as_ref().map(|x| x.place(self.song_seconds));
         let direction = self.director.step(dt, self.heard, place);
         if direction.turns {
-            self.wander.skip();
+            self.wander.skip(Director::TURN_SECONDS);
             self.troubles.heed(direction.mood(self.wanted));
         }
         if direction.beat > 0.0 {
@@ -165,23 +173,10 @@ impl Run {
     }
 
     fn fly_on(&mut self, dt: f64, happenings: Happenings, picture: &mut Picture) {
-        let is_split = happenings.strengths[0] > 0.5;
-        self.follows &= is_split;
-        if self.pilot.is_flying() {
-            let now = Now {
-                is_split,
-                is_hunted: self.glance.predator > 0.3,
-                is_followed: self.follows,
-            };
-            self.offers.step(dt.clamp(0.0, Wander::LONGEST_STEP), now);
-        }
+        self.follows &= self.troubles.is_split();
         let [x, y, z, _] = happenings.groups[0];
         let focus = if self.follows { [x, y, z] } else { [0.0; 3] };
         self.pilot.step(dt, self.keys, focus, picture);
-        self.glance.offers = self
-            .offers
-            .pair()
-            .map_or([-1.0; 2], |pair| pair.map(|x| x as u8 as f32));
         self.glance.momentum = self.pilot.momentum;
     }
 
@@ -189,7 +184,6 @@ impl Run {
     pub fn fly(&mut self, is_flying: bool) {
         self.pilot.fly(is_flying);
         self.keys = Keys::default();
-        self.offers.clear();
         self.follows = false;
     }
 
@@ -198,24 +192,36 @@ impl Run {
         self.keys = keys;
     }
 
-    /// Does the first or second of the effects on offer.
-    pub fn pick(&mut self, index: usize) {
-        let Some(effect) = self.offers.pick(index) else {
+    /// Strikes a part, or lets it go.
+    pub fn play(&mut self, part: Part, is_down: bool) {
+        self.play.press(part, is_down);
+        if !is_down {
             return;
-        };
-        match effect {
-            Effect::Split => self.troubles.split_in(Some(2)),
-            Effect::Scatter => self.troubles.split_in(Some(MOST_GROUPS)),
-            Effect::Explore => self.troubles.explore(),
-            Effect::Join => self.troubles.split_in(None),
-            Effect::Hunt => self.troubles.hunt(true),
-            Effect::CallOff => self.troubles.hunt(false),
-            Effect::Wave => self.troubles.send_wave(),
-            Effect::Burst => self.throw.burst(),
-            Effect::Squeeze => self.throw.squeeze(),
-            Effect::Shape => self.wander.skip(),
-            Effect::Follow => self.follows = true,
-            Effect::LetGo => self.follows = false,
+        }
+        match part {
+            Part::Split | Part::Scatter | Part::Explore => {
+                let is_undone = self.troubles.is_split() && self.split == part;
+                self.split = part;
+                match part {
+                    _ if is_undone => self.troubles.split_in(None),
+                    Part::Split => self.troubles.split_in(Some(2)),
+                    Part::Scatter => self.troubles.split_in(Some(MOST_GROUPS)),
+                    _ => self.troubles.explore(),
+                }
+            }
+            Part::Hunt => self.troubles.hunt(!self.troubles.is_hunted()),
+            Part::Follow => {
+                self.follows = !self.follows;
+                if self.follows && !self.troubles.is_split() {
+                    self.split = Part::Split;
+                    self.troubles.split_in(Some(2));
+                }
+            }
+            Part::Shape => {
+                self.play.ripple();
+                self.wander.skip(Self::SHAPE_SECONDS);
+            }
+            _ => {}
         }
     }
 
@@ -243,10 +249,6 @@ impl Run {
     pub fn set_mood(&mut self, mood: Mood) {
         self.wanted = mood;
         self.troubles.heed(mood);
-    }
-
-    pub fn skip(&mut self) {
-        self.wander.skip();
     }
 
     fn unseen(slices: u32) -> Frame {

@@ -120,31 +120,31 @@ fn seconds_of_change(sequence: &mut RestSequence) -> f64 {
 #[test]
 fn a_skip_starts_a_short_ease_to_another_kind() {
     let mut sequence = RestSequence::new(5, Visits::LIVELY);
-    // The first visit has no rest to ease from, but keeps its ease's length.
     for _ in 0..50 {
         sequence.step(1.0);
     }
     let kind = sequence.kind();
-    sequence.skip();
+    sequence.skip(4.0);
     let seconds = seconds_of_change(&mut sequence);
     assert_ne!(sequence.kind(), kind);
-    assert!((seconds - RestSequence::SKIP_EASE_SECONDS).abs() < 0.5);
+    assert!((seconds - 4.0).abs() < 0.5);
 }
 
 #[test]
-fn a_skip_during_an_ease_waits_for_its_end() {
+fn a_skip_during_an_ease_hurries_it_to_its_end() {
     let mut sequence = RestSequence::new(5, Visits::LIVELY);
     for _ in 0..50 {
         sequence.step(1.0);
     }
-    sequence.skip();
+    sequence.skip(4.0);
     sequence.step(1.0);
     let kind = sequence.kind();
-    sequence.skip();
-    sequence.step(1.0);
+    sequence.skip(4.0);
+    sequence.step(0.1);
     assert_eq!(sequence.kind(), kind);
-    for _ in 0..8 {
-        sequence.step(1.0);
+    // The three seconds left take half a second.
+    for _ in 0..5 {
+        sequence.step(0.1);
     }
     assert_ne!(sequence.kind(), kind);
 }

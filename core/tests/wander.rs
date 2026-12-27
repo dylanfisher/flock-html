@@ -1,6 +1,7 @@
 mod fields;
 
 use fields::{Field, fields};
+use flock_core::director::Director;
 use flock_core::mood::Mood;
 use flock_core::picture::Picture;
 use flock_core::wander::Wander;
@@ -134,7 +135,7 @@ fn the_orbit_goes_both_ways() {
 fn skipping_eases_to_another_rest_with_no_jump() {
     let mut wander = Wander::new(3);
     let before = wander.step(1.0 / 60.0, Mood::RESTING);
-    wander.skip();
+    wander.skip(Director::TURN_SECONDS);
     expect_smooth(&mut wander, 100.0, 1.0 / 60.0);
     // Every rest's palette differs from the last one's.
     assert_ne!(

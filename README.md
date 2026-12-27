@@ -10,12 +10,16 @@ and music to react to, from the computer, a microphone or a song.
 | Key | Does |
 |---|---|
 | `?` | Shows or hides the help |
+| `/` | Shows or hides the keyboard diagram, which can also be clicked |
 | `1` – `6` | Modes |
-| `W` `A` `S` `D`, `Q` `E` | Fly: in and out, round, down and up. `Shift` builds up speed, `Esc` stops |
-| `1` `2` while flying | Picks one of the two effects on offer |
+| `7` – `-` | Big changes: split, scatter, explore, hunt, a new shape. The same key again takes back all but the last |
+| `R` – `P` | Colors, for as long as they are held, and a flash |
+| `F` – `L` | Hits: kick, snare, sparkle, ripple, squeeze, burst |
+| `C` – `M` | Held effects: slow, rush, swirl, wave, dark |
+| `W` `A` `S` `D`, `Q` `E` | Fly: in and out, round, down and up. `Shift` builds up speed |
+| `Z`, `X` | Auto camera on or off, and following one flock |
 | `Space` | Slows the flock to a stop, or sets it off again |
-| `N` | Eases to the next resting shape |
-| `F` | Full screen |
+| `Enter` | Full screen |
 
 ## Develop
 

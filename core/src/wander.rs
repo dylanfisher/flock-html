@@ -74,9 +74,9 @@ impl Wander {
         }
     }
 
-    /// Eases to the next rest without waiting for the visit to end.
-    pub fn skip(&mut self) {
-        self.rests.skip();
+    /// Eases to the next rest in `seconds`, without waiting for the visit to end.
+    pub fn skip(&mut self, seconds: f64) {
+        self.rests.skip(seconds);
     }
 
     /// `picture`, the last one stepped to, at a glance.

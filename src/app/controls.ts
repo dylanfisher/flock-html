@@ -19,10 +19,13 @@ const COUNTS = [1, 2, 4, 8, 16];
 export interface Actions {
   /** Returns whether the flock is now paused. */
   togglePause(): boolean;
-  skip(): void;
   change(settings: Settings): void;
   toggleHelp(): void;
-  closeHelp(): void;
+  toggleKeyboard(): void;
+  closeBoxes(): void;
+  isHelpOpen(): boolean;
+  /** Told the mode the mood is exactly at. */
+  onMode(name: string | undefined): void;
 }
 
 /** The header, which comes down when the pointer nears the top, and the keys. */
@@ -67,9 +70,11 @@ export class Controls {
     const fullscreen = element("fullscreen", HTMLButtonElement);
     fullscreen.hidden = !document.fullscreenEnabled;
     onClick(this.#pause, () => this.#togglePause());
-    onClick(element("next", HTMLButtonElement), () => this.#skip());
     onClick(fullscreen, toggleFullscreen);
-    onClick(element("help-button", HTMLButtonElement), () => this.#actions.toggleHelp());
+    onClick(element("help-button", HTMLButtonElement), () => {
+      this.#actions.toggleHelp();
+      this.#hide();
+    });
     for (const control of [this.#particles, this.#savesPower]) {
       control.addEventListener("change", () => {
         const { value } = this.#particles;
@@ -103,13 +108,17 @@ export class Controls {
   #showMood(mood: Mood): void {
     this.#pad.show(mood);
     const at = modeAt(mood)?.name;
+    this.#actions.onMode(at);
     for (const [name, button] of this.#modes) button.ariaPressed = String(name === at);
   }
 
-  /** Goes to the next shape, which a paused flock has to move for. */
-  #skip(): void {
+  pickMode(index: number): void {
+    this.#setMood(MODES[index]!.mood);
+  }
+
+  /** Has a paused flock move again. */
+  resume(): void {
     if (this.#isPaused) this.#togglePause();
-    this.#actions.skip();
   }
 
   #togglePause(): void {
@@ -120,21 +129,20 @@ export class Controls {
   #pressed(event: KeyboardEvent): void {
     if (event.ctrlKey || event.metaKey || event.altKey || event.repeat) return;
     if (event.key === "?") return this.#actions.toggleHelp();
-    if (event.key === "Escape") return this.#actions.closeHelp();
-    // The rest belong to a control that has the focus: Space presses it, and a letter picks an
-    // option of the menu.
-    if (event.target instanceof HTMLSelectElement) return;
-    const mode = MODES[Number(event.key) - 1];
-    if (mode) return this.#setMood(mode.mood);
-    switch (event.key.toLowerCase()) {
-      case " ":
-        if (event.target instanceof HTMLElement && event.target.matches("button, input")) return;
-        event.preventDefault();
-        return this.#togglePause();
-      case "n":
-        return this.#skip();
-      case "f":
-        return toggleFullscreen();
+    if (event.key === "/") {
+      // Firefox would open its search.
+      event.preventDefault();
+      return this.#actions.toggleKeyboard();
+    }
+    if (event.key === "Escape") return this.#actions.closeBoxes();
+    // The rest belong to a control that has the focus, which they press.
+    if (event.target instanceof HTMLElement && event.target.matches("button, input, select")) {
+      return;
+    }
+    if (event.key === "Enter") return toggleFullscreen();
+    if (event.key === " ") {
+      event.preventDefault();
+      this.#togglePause();
     }
   }
 
@@ -144,7 +152,9 @@ export class Controls {
     this.#idle = setTimeout(() => document.body.classList.add("idle"), IDLE_AFTER);
     if (event.pointerType === "touch") return;
     const isOver = event.target instanceof Node && this.#header.contains(event.target);
-    if (isOver || event.clientY < REACH) this.#reveal();
+    // The help box reaches the top, and the header would cover it.
+    const isNear = event.clientY < REACH && !this.#actions.isHelpOpen();
+    if (isOver || isNear) this.#reveal();
     else this.#leave(LINGER);
   }
 
@@ -162,9 +172,13 @@ export class Controls {
     this.#hiding = setTimeout(() => {
       this.#hiding = 0;
       if (!this.#header.matches(":has(:focus-visible, select:focus)")) {
-        this.#header.classList.remove("shown");
+        this.#hide();
       }
     }, linger);
+  }
+
+  #hide(): void {
+    this.#header.classList.remove("shown");
   }
 }
 

@@ -230,6 +230,7 @@ fn steerParticles(@builtin(global_invocation_id) at: vec3u) {
 
     let speed = length(v);
     var light = particleLight(number, speed, next.w, head.w) * u.stackLow.w;
+    light *= 1.0 + 2.5 * rippleAt(p);
     // Dark close to the eye, where a satellite's particle would cross the frame in a stroke.
     if (isSatellite(number)) {
         light *= u.look.y * smoothstep(0.35, 1.1, head.w) * select(1.0, 2.5, isDust(number));

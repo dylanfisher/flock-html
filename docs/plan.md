@@ -41,3 +41,10 @@ line with what was measured.
       Done when: no flight makes the camera or the view jump, and a picked effect happens.
       **Result, 2026-12-27:** both hold in the core's tests, and stills of a flight through the
       middle show the view turn round. The owner has not flown it yet.
+- [x] **8. Playing.** The keyboard plays the flock like drums, in zones: looks on the numbers, then
+      colors, hits and held effects a row each, and the camera under the left hand. A diagram shows
+      them. It replaces the two offers of step 7. The camera wanders by itself, or stays where the
+      viewer leaves it.
+      Done when: every key changes the picture within a tenth of a second.
+      **Result, 2026-12-27:** it does in the core's tests, and stills show the colors, the squeeze
+      and the ripple. The owner has not played it yet.

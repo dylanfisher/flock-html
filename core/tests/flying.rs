@@ -1,4 +1,3 @@
-use flock_core::effects::{Effect, Now, Offers};
 use flock_core::mood::Mood;
 use flock_core::picture::Picture;
 use flock_core::pilot::{Keys, Pilot, eye, heading, view};
@@ -133,33 +132,6 @@ fn a_held_boost_builds_up_speed() {
     assert!(last > 2.0 * first && last > 4.0 * slow);
 }
 
-#[test]
-fn offers_are_two_different_things_that_make_sense() {
-    let mut offers = Offers::new(1);
-    let mut seen = Vec::new();
-    for round in 0..400 {
-        let now = Now {
-            is_split: round % 2 == 0,
-            is_hunted: round % 3 == 0,
-            is_followed: round % 4 == 0,
-        };
-        offers.step(30.0, now);
-        let [a, b] = offers.pair().unwrap();
-        assert_ne!(a, b);
-        for effect in [a, b] {
-            assert!(effect != Effect::Join || now.is_split);
-            assert!(effect != Effect::Hunt || !now.is_hunted);
-            assert!(effect != Effect::LetGo || now.is_followed);
-            if !seen.contains(&(effect as u8)) {
-                seen.push(effect as u8);
-            }
-        }
-        assert_eq!(offers.pick(round % 2), Some([a, b][round % 2]));
-        assert!(offers.pair().is_none());
-    }
-    assert_eq!(seen.len(), Effect::ALL.len());
-}
-
 fn step(run: &mut Run, seconds: f64, moves: bool) {
     for _ in 0..(seconds / DT) as usize {
         run.step(Request {
@@ -170,30 +142,6 @@ fn step(run: &mut Run, seconds: f64, moves: bool) {
             slices: 1,
         });
     }
-}
-
-#[test]
-fn a_picked_effect_happens() {
-    let mut run = Run::new(3, 3);
-    run.set_mood(Mood {
-        energy: 0.0,
-        division: 0.0,
-    });
-    step(&mut run, 6.0, true);
-    assert_eq!(run.glance.offers, [-1.0; 2]);
-    run.fly(true);
-    let split = f32::from(Effect::Split as u8);
-    // Left lying, a pair makes way for another, so this one comes round.
-    let index = (0..200).find_map(|_| {
-        step(&mut run, 2.0, true);
-        run.glance.offers.iter().position(|&x| x == split)
-    });
-    assert_eq!(run.glance.split, 0.0);
-    run.pick(index.expect("the split was never offered"));
-    step(&mut run, 4.0, true);
-    assert!(run.glance.split > 0.9);
-    let groups = run.uniforms.happenings.groups;
-    assert_eq!(groups.iter().filter(|x| x[3] > 0.0).count(), 2);
 }
 
 #[test]

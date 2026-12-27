@@ -13,14 +13,13 @@ interface Exports {
   ): void;
   is_still(run: number): number;
   set_mood(run: number, energy: number, division: number): void;
-  skip(run: number): void;
   sound(run: number): number;
   sound_length(): number;
   hear(run: number, rate: number, dt: number, songSeconds: number): void;
   hush(run: number): void;
   fly(run: number, isFlying: boolean): void;
   hold(run: number, forward: number, right: number, up: number, isBoosted: boolean): void;
-  pick(run: number, index: number): void;
+  play(run: number, part: number, isDown: boolean): void;
   change_music(run: number, score: number): void;
   start_score(rate: number, partLength: number): number;
   score_part(reading: number): number;
@@ -92,21 +91,35 @@ export interface Bars {
   closeness: number;
 }
 
-/** What a flying viewer can have the flock do, in the order of `Effect` in `core/src/effects.rs`. */
-export const EFFECTS = [
-  "Split in two",
-  "Scatter into many",
-  "Send them exploring",
-  "Bring them together",
-  "Let predators in",
-  "Call the predators off",
-  "Send a wave through",
-  "Burst apart",
-  "Draw tight, then let go",
-  "Grow a new shape",
-  "Follow one flock",
-  "Back to the middle",
+/** What a viewer can play on the keyboard, in the order of `Part` in `core/src/play.rs`. */
+export const PARTS = [
+  "Kick",
+  "Snare",
+  "Sparkle",
+  "Ripple",
+  "Squeeze",
+  "Burst",
+  "Red",
+  "Orange",
+  "Yellow",
+  "Green",
+  "Blue",
+  "Violet",
+  "Flash",
+  "Slow",
+  "Rush",
+  "Swirl",
+  "Wave",
+  "Dark",
+  "Split",
+  "Scatter",
+  "Explore",
+  "Hunt",
+  "Follow",
+  "Shape",
 ] as const;
+
+export type Part = typeof PARTS[number];
 
 /** What a flying viewer holds down, each way from -1 to 1. */
 export interface Keys {
@@ -131,8 +144,6 @@ export interface Glance {
   kick: number;
   /** What a flying viewer has built up by the boost, 0 to 1. */
   momentum: number;
-  /** The two effects a flying viewer can pick from, as places in `EFFECTS`. */
-  offers: [number, number] | undefined;
   /** The palette, each color as red, green and blue from 0 to 1 in Display P3. */
   colors: number[][];
 }
@@ -255,8 +266,6 @@ type Glanced = [
   number,
   number,
   number,
-  number,
-  number,
   ...number[],
 ];
 
@@ -300,9 +309,9 @@ export class Run {
     this.#core.hold(this.#run, forward, right, up, isBoosted);
   }
 
-  /** Does the first or second of the effects on offer. */
-  pick(index: number): void {
-    this.#core.pick(this.#run, index);
+  /** Strikes a part, or lets it go. */
+  play(part: Part, isDown: boolean): void {
+    this.#core.play(this.#run, PARTS.indexOf(part), isDown);
   }
 
   /** Hears the newest sound, `dt` seconds after the last, `songSeconds` into the score's track. */
@@ -327,11 +336,6 @@ export class Run {
     this.#core.change_music(this.#run, score?.address ?? 0);
   }
 
-  /** Eases to the next resting shape without waiting for this visit to end. */
-  skip(): void {
-    this.#core.skip(this.#run);
-  }
-
   get glance(): Glance {
     const { buffer, byteOffset, byteLength } = this.#bytes(
       this.#core.glance(this.#run),
@@ -352,8 +356,6 @@ export class Run {
       level,
       kick,
       momentum,
-      firstOffer,
-      secondOffer,
       ...rgb
     ] = new Float32Array(
       buffer,
@@ -373,7 +375,6 @@ export class Run {
       level,
       kick,
       momentum,
-      offers: firstOffer < 0 ? undefined : [firstOffer, secondOffer],
       colors: [rgb.slice(0, 3), rgb.slice(3, 6), rgb.slice(6, 9)],
     };
   }

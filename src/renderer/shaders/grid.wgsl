@@ -140,6 +140,11 @@ fn musicPull(p: vec3f) -> vec4f {
     return vec4f(thrown + twist - 2.2 * gather * p, alarm);
 }
 
+// The viewer's ripples throw what they pass outward.
+fn ripplePull(p: vec3f) -> vec4f {
+    return rippleAt(p) * vec4f(13.0 * p / max(length(p), 0.05), 6.0);
+}
+
 // Fills, for each cell: the density's slope, and in w how well the flow agrees there; the flow;
 // every pull that depends on the place alone, and in w how
 // alarmed a particle is there; and the curl of the mean velocity.
@@ -185,7 +190,7 @@ fn fillFields(@builtin(global_invocation_id) at: vec3u) {
         let room = 1.0 - smoothstep(0.5 * u.steer.y, 1.2 * u.steer.y, density);
         pull += u.slime.x * room * u.speed.x * 4.0 * climb / (length(climb) + 0.2);
     }
-    var stir = musicPull(center);
+    var stir = musicPull(center) + ripplePull(center);
     if (u.happenings.strengths.x > 0.0) { stir += splitPull(center); }
     if (u.happenings.strengths.y > 0.0) { stir += wavePull(center); }
     for (var i = 0u; i < mostPredators; i++) {

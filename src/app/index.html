@@ -21,9 +21,10 @@
         <div id="modes" role="group" aria-label="Modes"></div>
         <div class="line">
           <button id="pause" type="button"><span>Pause</span> <kbd>Space</kbd></button>
-          <button id="fly" type="button">Fly <kbd>W</kbd></button>
-          <button id="next" type="button">Next shape <kbd>N</kbd></button>
-          <button id="fullscreen" type="button">Full screen <kbd>F</kbd></button>
+          <button id="auto-camera" type="button">Auto camera <kbd>Z</kbd></button>
+          <button id="next" type="button">Next shape <kbd>-</kbd></button>
+          <button id="fullscreen" type="button">Full screen <kbd>Enter</kbd></button>
+          <button id="keyboard-button" type="button">Keyboard <kbd>/</kbd></button>
           <button id="help-button" type="button">Help <kbd>?</kbd></button>
         </div>
         <div class="line">
@@ -75,20 +76,12 @@
       </div>
     </header>
 
-    <div id="flight" role="group" aria-label="Flying" hidden>
-      <div id="offers">
-        <button id="offer-1" type="button"><kbd>1</kbd> <span></span></button>
-        <span class="dim">or</span>
-        <button id="offer-2" type="button"><kbd>2</kbd> <span></span></button>
-      </div>
+    <section id="keyboard" aria-label="Keyboard" hidden>
+      <button id="keyboard-close" type="button" aria-label="Close keyboard">×</button>
+      <div id="keys"></div>
+      <span class="camera-name">Camera</span>
       <div id="momentum"></div>
-      <div class="keys dim">
-        <span><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> fly</span>
-        <span><kbd>Q</kbd> <kbd>E</kbd> down, up</span>
-        <span><kbd>Shift</kbd> hold to speed up</span>
-        <button id="land" type="button"><kbd>Esc</kbd> stop flying</button>
-      </div>
-    </div>
+    </section>
 
     <section id="help" aria-labelledby="help-title">
       <div class="title">
@@ -96,23 +89,25 @@
         <button id="close" type="button" aria-label="Close help">×</button>
       </div>
       <p>
-        Move to the top of the window, or tap the flock, for the controls. Pick a mode there, or drag
-        the dot to any mix of calm and wild, one flock and many.
+        Play it like drums: press any key, and a diagram shows what each one does. With this box closed,
+        move to the top of the window, or tap the flock, for modes and settings.
       </p>
       <p>
-        It can move to music too. Share your computer’s audio, or drop a song on the page: a song is
-        read ahead, so the flock sees each drop coming. The sound never leaves this page.
+        It moves to music too. Share your computer’s audio there, or drop a song on the page: a song
+        is read ahead, so the flock sees each drop coming. The sound never leaves this page.
       </p>
       <dl>
-        <dt><kbd>1</kbd> – <kbd>6</kbd></dt>
-        <dd>Modes</dd>
+        <dt><kbd>/</kbd></dt>
+        <dd>The keyboard and what it does</dd>
+        <dt><kbd>1</kbd> – <kbd>-</kbd></dt>
+        <dd>Looks and big changes</dd>
         <dt><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd></dt>
-        <dd>Fly</dd>
+        <dd>Fly, faster with <kbd>Shift</kbd></dd>
+        <dt><kbd>Z</kbd></dt>
+        <dd>Auto camera on or off</dd>
         <dt><kbd>Space</kbd></dt>
         <dd>Pause</dd>
-        <dt><kbd>N</kbd></dt>
-        <dd>Next shape</dd>
-        <dt><kbd>F</kbd></dt>
+        <dt><kbd>Enter</kbd></dt>
         <dd>Full screen</dd>
         <dt><kbd>?</kbd></dt>
         <dd>Show or hide this box</dd>

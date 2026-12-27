@@ -63,6 +63,8 @@ pub struct Director {
 impl Director {
     /// How long the flock gathers before a drop.
     const RUN_UP: f32 = 8.0;
+    /// How long the ease to the next shape takes.
+    pub const TURN_SECONDS: f64 = 8.0;
     /// How long before a section that isn't dropped into the flock starts on its shape.
     const LEAD: f32 = 4.0;
     /// The least time between two turns that are only heard.

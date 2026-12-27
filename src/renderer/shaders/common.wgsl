@@ -20,6 +20,8 @@ struct Happenings {
     wave: vec4f,
     lift: vec4f,
     music: vec4f,
+    ripples: vec4f,
+    wash: vec4f,
     predators: array<vec4f, mostPredators>,
     groups: array<vec4f, mostGroups>,
 }
@@ -88,6 +90,21 @@ fn nearCell(cell: vec3i, wraps: bool) -> vec3i {
 fn cellIndex(cell: vec3i, wraps: bool) -> u32 {
     let at = nearCell(cell, wraps);
     return u32((at.z * gridCells + at.y) * gridCells + at.x);
+}
+
+// How strong the viewer's ripples are at a place. Each is a shell that weakens as it goes.
+// `farthest` is `Play::FARTHEST` in the core.
+fn rippleAt(p: vec3f) -> f32 {
+    const farthest = 2.0;
+    let far = length(p);
+    var strength = 0.0;
+    for (var i = 0u; i < 4u; i++) {
+        let out = u.happenings.ripples[i];
+        if (out >= farthest) { continue; }
+        let off = (far - out) / 0.13;
+        strength += (1.0 - out / farthest) * exp(-off * off);
+    }
+    return strength;
 }
 
 fn isSatellite(number: f32) -> bool { return fract(number * 1429.0) < satelliteShare; }
