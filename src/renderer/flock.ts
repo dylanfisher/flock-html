@@ -36,6 +36,7 @@ interface Drawing {
   readonly targets: RenderTargets;
   readonly look: GPUBindGroup;
   readonly tone: GPUBindGroup;
+  readonly brightTone: GPUBindGroup;
 }
 
 type GridName =
@@ -194,16 +195,21 @@ export class Flock {
     return (performance.now() - start) / steps;
   }
 
-  /** Steps the flock on and draws it into `frame`, a texture of the size the request gives. */
+  /**
+   * Steps the flock on and draws it into `frame`, a texture of the size the request gives.
+   * `isBright` says it is in `BRIGHT_FORMAT`.
+   */
   encode(
     request: Omit<FrameRequest, "slices">,
     frame: GPUTextureView,
+    isBright: boolean,
     encoder: GPUCommandEncoder,
     timestamps?: FrameTimestamps,
   ): void {
     this.#run.step({ ...request, slices: this.#slices });
     this.#encodeStep(encoder, timestamps?.first);
-    this.#encodeFrame(this.#fit(request.width, request.height), frame, encoder, timestamps?.last);
+    const drawing = this.#fit(request.width, request.height);
+    this.#encodeFrame(drawing, frame, isBright, encoder, timestamps?.last);
   }
 
   #encodeStep(encoder: GPUCommandEncoder, timestampWrites?: GPUComputePassTimestampWrites): void {
@@ -226,12 +232,14 @@ export class Flock {
   }
 
   #encodeFrame(
-    { targets, look, tone }: Drawing,
+    { targets, look, tone, brightTone }: Drawing,
     frame: GPUTextureView,
+    isBright: boolean,
     encoder: GPUCommandEncoder,
     timestampWrites?: GPURenderPassTimestampWrites,
   ): void {
-    const { dots, streaks, lookAround, tone: tonePipeline } = this.#pipelines;
+    const pipelines = this.#pipelines;
+    const { dots, streaks, lookAround } = pipelines;
     const marks = encoder.beginRenderPass({
       label: "marks",
       colorAttachments: [fromBlack(targets.scene.createView())],
@@ -259,8 +267,8 @@ export class Flock {
       colorAttachments: [fromBlack(frame)],
       timestampWrites,
     });
-    toning.setPipeline(tonePipeline);
-    toning.setBindGroup(0, tone);
+    toning.setPipeline(isBright ? pipelines.brightTone : pipelines.tone);
+    toning.setBindGroup(0, isBright ? brightTone : tone);
     toning.draw(3);
     toning.end();
   }
@@ -272,11 +280,13 @@ export class Flock {
     last?.targets.destroy();
     const targets = new RenderTargets(this.#device, width, height);
     const [scene, around] = [targets.scene.createView(), targets.around.createView()];
-    const { lookAround, tone } = this.#pipelines;
+    const { lookAround, tone, brightTone } = this.#pipelines;
+    const toned = { 0: this.#uniforms, 1: this.#clamped, 2: scene, 4: around };
     this.#drawing = {
       targets,
       look: this.#bind(lookAround, { 1: this.#clamped, 2: scene, 3: around }),
-      tone: this.#bind(tone, { 0: this.#uniforms, 1: this.#clamped, 2: scene, 4: around }),
+      tone: this.#bind(tone, toned),
+      brightTone: this.#bind(brightTone, toned),
     };
     return this.#drawing;
   }

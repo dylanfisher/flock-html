@@ -3,6 +3,13 @@ import { type ShaderSources, shaderSources } from "./shaders.ts";
 
 /** The format the marks add up in, with room far past a screen's white. */
 export const SCENE_FORMAT: GPUTextureFormat = "rgba16float";
+/** The frame's format on a screen that can show more than white. */
+export const BRIGHT_FORMAT: GPUTextureFormat = "rgba16float";
+/**
+ * The brightest light in such a frame, in whites. The browser doesn't say how far the screen goes, and
+ * a brighter light would be cut off flat on many.
+ */
+export const BRIGHT_PEAK = 2.5;
 
 /** The bytes of a `Dot` in steer.wgsl, which the marks' pass reads as a vertex. */
 export const DOT_BYTES = 8;
@@ -10,7 +17,7 @@ export const DOT_BYTES = 8;
 /** The flock's compiled shaders. */
 export type Pipelines = Awaited<ReturnType<typeof createPipelines>>;
 
-/** Compiles every shader at once, off the main thread. `format` is the frame's. */
+/** Compiles every shader at once, off the main thread. `format` is the usual frame's. */
 export async function createPipelines(
   device: GPUDevice,
   constants: CoreConstants,
@@ -37,12 +44,13 @@ export async function createPipelines(
     topology: GPUPrimitiveTopology,
     target: GPUColorTargetState,
     buffers: GPUVertexBufferLayout[] = [],
+    constants: Record<string, number> = {},
   ) =>
     device.createRenderPipelineAsync({
       label: vertex,
       layout: "auto",
       vertex: { module: module(name), entryPoint: vertex, buffers },
-      fragment: { module: module(name), entryPoint: fragment, targets: [target] },
+      fragment: { module: module(name), entryPoint: fragment, targets: [target], constants },
       primitive: { topology },
     });
 
@@ -70,6 +78,7 @@ export async function createPipelines(
     dots,
     streaks,
     tone,
+    brightTone,
   ] = await Promise.all([
     compute("seed", "seedParticles"),
     compute("seed", "cloneParticles"),
@@ -85,6 +94,9 @@ export async function createPipelines(
     render("marks", "dotVertex", "markFragment", "point-list", scene, [dotLayout]),
     render("marks", "streakVertex", "markFragment", "line-list", scene),
     render("tone", "screenVertex", "toneFragment", "triangle-list", { format }),
+    render("tone", "screenVertex", "toneFragment", "triangle-list", { format: BRIGHT_FORMAT }, [], {
+      peak: BRIGHT_PEAK,
+    }),
   ]);
   return {
     seed,
@@ -101,5 +113,6 @@ export async function createPipelines(
     dots,
     streaks,
     tone,
+    brightTone,
   };
 }

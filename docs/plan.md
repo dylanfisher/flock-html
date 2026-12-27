@@ -67,3 +67,8 @@ line with what was measured.
       and frames stay smooth there.
       **Result so far, 2026-12-27:** they do in the core's tests and in Chrome's emulated phone. No real
       phone has been tried.
+- [ ] **11. Light past white.** On a screen with extra range the brightest parts go up to 2.5 times a
+      page's white, and the middle tones aren't dimmed to leave them room.
+      Done when: the owner sees it on such a screen in Chrome and Safari.
+      **Result so far, 2026-12-27:** offscreen frames pass white and stay under the peak, and Chrome
+      takes the canvas's setting.

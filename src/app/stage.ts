@@ -2,7 +2,7 @@ import type { Core, Run } from "../core/core.ts";
 import { Budget, type Load, MOST_SLICES, openingSlices } from "../renderer/budget.ts";
 import { Flock } from "../renderer/flock.ts";
 import { GpuTimer } from "../renderer/gpu_timer.ts";
-import { createPipelines } from "../renderer/pipelines.ts";
+import { BRIGHT_FORMAT, createPipelines } from "../renderer/pipelines.ts";
 import type { Settings } from "./settings.ts";
 
 /** Saving power draws half the frames a usual display shows, and half the particles at most. */
@@ -18,6 +18,9 @@ const EARLY = 2;
 const FORMING = { small: 240, timed: 40, whole: 80 };
 const TIMED_SLICES = 4;
 
+/** Whether the screen shows light brighter than a page's white. It changes with the window's screen. */
+const brightScreen = matchMedia("(dynamic-range: high)");
+
 /** How the last second went, for the help box. */
 export interface Stats {
   particles: number;
@@ -31,6 +34,8 @@ export class Stage {
   readonly #canvas: HTMLCanvasElement;
   readonly #context: GPUCanvasContext;
   readonly #device: GPUDevice;
+  /** What the canvas holds, and what the shaders take it for. */
+  readonly #stored: GPUTextureFormat;
   readonly #format: GPUTextureFormat;
   readonly run: Run;
   readonly #flock: Flock;
@@ -41,6 +46,8 @@ export class Stage {
 
   #settings: Settings;
   #isPaused = false;
+  /** Whether the canvas takes light brighter than white. */
+  #isBright = false;
   /** Whether a still picture has to be drawn once more, for a new size or count. */
   #isStale = true;
   #size = { width: 0, height: 0 };
@@ -73,16 +80,6 @@ export class Stage {
     if (!context) throw new Error("the canvas has no WebGPU context");
     const stored = navigator.gpu.getPreferredCanvasFormat();
     const format = `${stored}-srgb` as GPUTextureFormat;
-    // The shaders write linear light in the wide colors of Apple displays, which the browser maps
-    // to what the display has.
-    context.configure({
-      device,
-      format: stored,
-      viewFormats: [format],
-      colorSpace: "display-p3",
-      alphaMode: "opaque",
-    });
-
     const [seed, flockSeed] = crypto.getRandomValues(new Uint32Array(2));
     const pipelines = await createPipelines(device, core.constants, format);
     const run = core.createRun(seed!, flockSeed!);
@@ -98,7 +95,18 @@ export class Stage {
     flock.resize(settings.slices === "auto" ? budget.load.slices : settings.slices);
     await flock.form(FORMING.whole);
 
-    const stage = new Stage(canvas, context, device, format, run, flock, budget, settings, onFrame);
+    const stage = new Stage(
+      canvas,
+      context,
+      device,
+      stored,
+      format,
+      run,
+      flock,
+      budget,
+      settings,
+      onFrame,
+    );
     device.lost.then(({ reason, message }) => {
       stage.#close();
       onEnd(`${reason}: ${message}`);
@@ -110,6 +118,7 @@ export class Stage {
     canvas: HTMLCanvasElement,
     context: GPUCanvasContext,
     device: GPUDevice,
+    stored: GPUTextureFormat,
     format: GPUTextureFormat,
     run: Run,
     flock: Flock,
@@ -120,7 +129,10 @@ export class Stage {
     this.#canvas = canvas;
     this.#context = context;
     this.#device = device;
+    this.#stored = stored;
     this.#format = format;
+    this.#configure();
+    brightScreen.addEventListener("change", this.#configure);
     this.run = run;
     this.#flock = flock;
     this.#budget = budget;
@@ -173,6 +185,33 @@ export class Stage {
     return slices === "auto" ? this.#budget.load : { slices, isCoarse: false };
   }
 
+  /**
+   * Sets the canvas up for the screen it is on. The shaders write light in the wide colors of Apple
+   * displays, which the browser maps to what the display has.
+   */
+  #configure = (): void => {
+    const usual: GPUCanvasConfiguration = {
+      device: this.#device,
+      format: this.#stored,
+      viewFormats: [this.#format],
+      colorSpace: "display-p3",
+      alphaMode: "opaque",
+    };
+    this.#isStale = true;
+    this.#isBright = brightScreen.matches;
+    if (this.#isBright) {
+      this.#context.configure({
+        ...usual,
+        format: BRIGHT_FORMAT,
+        viewFormats: [],
+        toneMapping: { mode: "extended" },
+      });
+      // A browser that doesn't know the setting leaves it out here, and would cut the light off.
+      this.#isBright = this.#context.getConfiguration?.()?.toneMapping?.mode === "extended";
+    }
+    if (!this.#isBright) this.#context.configure(usual);
+  };
+
   #animate = (now: number): void => {
     this.#next = requestAnimationFrame(this.#animate);
     const since = now - this.#drawnAt;
@@ -188,11 +227,13 @@ export class Stage {
     const { slices, isCoarse } = this.#load;
     if (slices !== this.#flock.slices) this.#flock.resize(slices);
     const { width, height } = this.#fit(isCoarse ? 2 : 1);
-    const frame = this.#context.getCurrentTexture().createView({ format: this.#format });
+    const frame = this.#context.getCurrentTexture().createView({
+      format: this.#isBright ? BRIGHT_FORMAT : this.#format,
+    });
     const request = { dt: since / 1000, moves: !this.#isPaused, width, height };
     this.#onFrame(this.run, request.dt);
     this.#timer.submit((encoder, timestamps) => {
-      this.#flock.encode(request, frame, encoder, timestamps);
+      this.#flock.encode(request, frame, this.#isBright, encoder, timestamps);
     });
   };
 
@@ -219,6 +260,7 @@ export class Stage {
   }
 
   #close(): void {
+    brightScreen.removeEventListener("change", this.#configure);
     cancelAnimationFrame(this.#next);
     this.#observer.disconnect();
   }

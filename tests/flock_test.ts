@@ -1,3 +1,4 @@
+import { BRIGHT_PEAK } from "../src/renderer/pipelines.ts";
 import { check, equal } from "./check.ts";
 import { OffscreenFlock, openGpu, SEEDS } from "./offscreen.ts";
 
@@ -107,4 +108,15 @@ gpuTest("a new size of frame is drawn", async () => {
   const small = new OffscreenFlock(gpu, 5, 64, 64);
   await small.draw(70);
   check(mean(await small.light()) > 64, "the small frame is black");
+});
+
+gpuTest("a bright screen shows light past white, up to its peak", async () => {
+  const flock = new OffscreenFlock(gpu, SEEDS.Clumps, 320, 200, true);
+  flock.run.touch(0, 0, 0, true);
+  await flock.draw(90);
+  const light = new Float16Array((await flock.light()).buffer).filter((_, i) => i % 4 !== 3);
+  const brightest = light.reduce((most, x) => Math.max(most, x), 0);
+  // The frame's numbers are encoded, as sRGB is.
+  const peak = 1.055 * BRIGHT_PEAK ** (1 / 2.4) - 0.055;
+  check(brightest > 1 && brightest <= peak, `the brightest is ${brightest}, not in 1 to ${peak}`);
 });

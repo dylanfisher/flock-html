@@ -35,7 +35,10 @@ fn lookAround(@builtin(global_invocation_id) at: vec3u) {
 }
 
 const knee = 0.691;
-const room = 1.0 - knee;
+// The brightest light the frame has room for, where 1 is the white of a page. Past 1, the frame is a
+// float one, which takes its light encoded and shows it brighter than white.
+override peak = 1.0;
+override room = peak - knee;
 
 // Inside a dense body, lights a pixel by how it stands against the light around it, so folds and
 // strands show in the range the screen has instead of all at its white. Its white comes down less
@@ -56,6 +59,12 @@ fn dense(light: vec3f, around: f32) -> vec3f {
     return (light - low + white) * (top / max(brightest - low + white, 1e-6));
 }
 
+// The curve of sRGB, which goes on past white.
+fn encoded(light: vec3f) -> vec3f {
+    let curved = 1.055 * pow(max(light, vec3f(0.0)), vec3f(1.0 / 2.4)) - 0.055;
+    return select(curved, 12.92 * light, light <= vec3f(0.0031308));
+}
+
 // One triangle that covers the frame.
 @vertex
 fn screenVertex(@builtin(vertex_index) id: u32) -> @builtin(position) vec4f {
@@ -69,7 +78,7 @@ fn toneFragment(@builtin(position) at: vec4f) -> @location(0) vec4f {
     var brightest = brightestOf(light);
     if (brightest <= 0.0) { return vec4f(0.0, 0.0, 0.0, 1.0); }
     // Dims the middle tones, so the bright ones stand out on a screen with no extra range.
-    light *= mix(0.5, 1.0, smoothstep(0.0, 1.8, brightest));
+    if (peak <= 1.0) { light *= mix(0.5, 1.0, smoothstep(0.0, 1.8, brightest)); }
     brightest = brightestOf(light);
     // Where bright pixels stack up, takes some white out and turns them along the palette's run of
     // colors, so an overlap reads as color.
@@ -82,10 +91,12 @@ fn toneFragment(@builtin(position) at: vec4f) -> @location(0) vec4f {
     let blocks = vec2f(textureDimensions(arounds)) * f32(aroundSide);
     light = dense(light, textureSampleLevel(arounds, smoothSampler, at.xy / blocks, 0.0).r);
     brightest = brightestOf(light);
-    // Past the knee, nears the screen's white and never reaches it, so a gradient there doesn't
+    // Past the knee, nears the peak and never reaches it, so a gradient there doesn't
     // flatten.
     if (brightest > knee) {
         light *= (knee + room * (1.0 - exp(-(brightest - knee) / room))) / brightest;
     }
-    return vec4f(light * u.stackHigh.w, 1.0);
+    light *= u.stackHigh.w;
+    if (peak > 1.0) { light = encoded(light); }
+    return vec4f(light, 1.0);
 }

@@ -1,7 +1,7 @@
 /// <reference lib="deno.ns" />
 import { Core, type Run } from "../src/core/core.ts";
 import { Flock } from "../src/renderer/flock.ts";
-import { createPipelines, type Pipelines } from "../src/renderer/pipelines.ts";
+import { BRIGHT_FORMAT, createPipelines, type Pipelines } from "../src/renderer/pipelines.ts";
 
 /** The format the page's canvas is drawn in, but for the order of its channels. */
 const FORMAT: GPUTextureFormat = "rgba8unorm-srgb";
@@ -35,14 +35,22 @@ export class OffscreenFlock {
   readonly run: Run;
   readonly #device: GPUDevice;
   readonly #frame: GPUTexture;
+  readonly #isBright: boolean;
 
-  constructor({ device, core, pipelines }: Gpu, seed: number, width = 320, height = 200) {
+  constructor(
+    { device, core, pipelines }: Gpu,
+    seed: number,
+    width = 320,
+    height = 200,
+    isBright = false,
+  ) {
+    this.#isBright = isBright;
     this.#device = device;
     this.run = core.createRun(seed, seed);
     this.flock = new Flock(device, core, pipelines, this.run, seed);
     this.#frame = device.createTexture({
       size: [width, height],
-      format: FORMAT,
+      format: isBright ? BRIGHT_FORMAT : FORMAT,
       usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC,
     });
   }
@@ -53,25 +61,25 @@ export class OffscreenFlock {
     const view = this.#frame.createView();
     for (let frame = 1; frame <= count; frame++) {
       const encoder = this.#device.createCommandEncoder();
-      this.flock.encode({ dt: 1 / 30, moves: true, width, height }, view, encoder);
+      this.flock.encode({ dt: 1 / 30, moves: true, width, height }, view, this.#isBright, encoder);
       this.#device.queue.submit([encoder.finish()]);
       if (frame % 10 === 0) await this.#device.queue.onSubmittedWorkDone();
     }
   }
 
-  /** The frame's red, green, blue and alpha, in rows from the top. */
-  async light(): Promise<Uint8Array> {
+  /** The frame's red, green, blue and alpha, in rows from the top. A bright frame's are half floats. */
+  async light(): Promise<Uint8Array<ArrayBuffer>> {
     const { width, height } = this.#frame;
     // A row of a copy has to be a multiple of 256 bytes.
-    const stride = Math.ceil(width * 4 / 256) * 256;
+    const row = width * (this.#isBright ? 8 : 4);
+    const stride = Math.ceil(row / 256) * 256;
     const rows = await this.#read(stride * height, (encoder, buffer) => {
       const to = { buffer, bytesPerRow: stride };
       encoder.copyTextureToBuffer({ texture: this.#frame }, to, [width, height]);
     });
-    const light = new Uint8Array(width * height * 4);
-    for (let row = 0; row < height; row++) {
-      const start = row * stride;
-      light.set(new Uint8Array(rows, start, width * 4), row * width * 4);
+    const light = new Uint8Array(row * height);
+    for (let y = 0; y < height; y++) {
+      light.set(new Uint8Array(rows, y * stride, row), y * row);
     }
     return light;
   }
