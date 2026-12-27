@@ -8,6 +8,7 @@ use crate::motion::{Frame, Motion};
 use crate::picture::Picture;
 use crate::pilot::{Keys, Pilot};
 use crate::play::{Part, Play};
+use crate::roam::Roam;
 use crate::score::Score;
 use crate::settle::Settle;
 use crate::start::{Clump, MOST_CLUMPS, clumps};
@@ -49,6 +50,7 @@ pub struct Run {
     keys: Keys,
     play: Play,
     hands: Hands,
+    roam: Roam,
     /// The last picture shown, which is what the viewer touches, and its frame's shape.
     shown: Picture,
     aspect: f32,
@@ -100,6 +102,7 @@ impl Run {
             keys: Keys::default(),
             play: Play::default(),
             hands: Hands::default(),
+            roam: Roam::default(),
             shown: opening,
             aspect: 16.0 / 9.0,
             split: Part::Split,
@@ -174,6 +177,8 @@ impl Run {
         happenings.ripples = self.play.ripples();
         happenings.wash = self.play.wash();
         self.glance = self.wander.glance(&picture, happenings);
+        let is_touched = self.hands.is_touching();
+        self.roam.step(dt, self.mood, is_touched, &mut picture);
         // By the page's time and not the flock's, so a viewer can fly round a paused flock.
         self.fly_on(request.dt, happenings, &mut picture);
         (self.glance.level, self.glance.kick) = (direction.heard.level, kick);
@@ -240,8 +245,14 @@ impl Run {
     /// Hands the camera to the viewer, or takes it back.
     pub fn fly(&mut self, is_flying: bool) {
         self.pilot.fly(is_flying);
+        self.hands.keep_view(is_flying);
         self.keys = Keys::default();
         self.follows = false;
+    }
+
+    /// Has the automatic camera roam about, or only drift.
+    pub fn roam(&mut self, is_on: bool) {
+        self.roam.turn_on(is_on);
     }
 
     /// What the viewer holds down from now on.

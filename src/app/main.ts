@@ -73,6 +73,11 @@ async function main(): Promise<void> {
   new Tilt(() => stage?.run, (text) => hints.say(text));
   new Touch(canvas, core.constants.fingers, () => stage?.run, () => controls.resume());
 
+  // With no keys to fly by, the camera moves more by itself, unless the viewer wants less motion.
+  const lessMotion = matchMedia("(prefers-reduced-motion: reduce)");
+  const roam = () => stage?.run.roam(compact.matches && !lessMotion.matches);
+  for (const media of [compact, lessMotion]) media.addEventListener("change", roam);
+
   const loading = element("loading", HTMLElement);
   const start = async (): Promise<void> => {
     starts++;
@@ -91,6 +96,7 @@ async function main(): Promise<void> {
     // The viewer may have changed them while it started.
     stage.apply(settings);
     keyboard.start(stage.run);
+    roam();
     loading.hidden = true;
     element("bar", HTMLElement).hidden = false;
   };

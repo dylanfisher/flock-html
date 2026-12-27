@@ -189,3 +189,72 @@ fn a_tipped_screen_pours_the_flock_and_a_level_one_lets_it_back() {
     run.tip([0.0, 0.0]);
     assert!(step(&mut run, 2.0).handled.lean[3] < 0.01);
 }
+
+/// The least and the most of what `value` gives for the camera's place, over a minute.
+fn range(run: &mut Run, value: impl Fn([f32; 4]) -> f32) -> (f32, f32) {
+    (0..60).fold((f32::MAX, f32::MIN), |(least, most), _| {
+        let x = value(step(run, 1.0).handled.eye);
+        (least.min(x), most.max(x))
+    })
+}
+
+#[test]
+fn a_roaming_camera_goes_all_round_the_flock_and_in_close() {
+    let far = |[x, y, z, _]: [f32; 4]| (x * x + y * y + z * z).sqrt();
+    let mut run = calm();
+    run.roam(true);
+    let (left, right) = range(&mut run.clone(), |x| x[0] / far(x));
+    assert!(left < -0.8 && right > 0.8, "{left} to {right}");
+    let (nearest, farthest) = range(&mut run, far);
+    assert!(
+        farthest / nearest > 1.4 && nearest > 0.8,
+        "{nearest} to {farthest}"
+    );
+}
+
+#[test]
+fn a_roaming_camera_never_jumps_and_waits_for_a_finger() {
+    let mut run = calm();
+    let mut last = step(&mut run, DT).handled.eye;
+    let mut moved = |run: &mut Run, frames: usize| {
+        let mut most: f32 = 0.0;
+        for _ in 0..frames {
+            let eye = step(run, DT).handled.eye;
+            most = most.max(
+                (0..3)
+                    .map(|i| (eye[i] - last[i]).powi(2))
+                    .sum::<f32>()
+                    .sqrt(),
+            );
+            last = eye;
+        }
+        most
+    };
+    run.roam(true);
+    let free = moved(&mut run, 1200);
+    assert!(free > 0.002 && free < 0.03, "{free} a frame");
+    run.touch(0, [0.0; 2], true);
+    moved(&mut run, 300);
+    assert!(moved(&mut run, 60) < 0.4 * free);
+    run.touch(0, [0.0; 2], false);
+    run.roam(false);
+    assert!(moved(&mut run, 600) < 0.03);
+}
+
+#[test]
+fn the_view_two_fingers_turn_to_stays_when_the_camera_is_the_viewers() {
+    let mut run = calm();
+    run.fly(true);
+    drag(
+        &mut run,
+        &[([-0.4, 0.0], [0.2, 0.0]), ([0.0, 0.0], [0.6, 0.0])],
+        0.3,
+    );
+    lift(&mut run, 2);
+    let before = step(&mut run, 0.5).handled.eye;
+    let after = step(&mut run, 10.0).handled.eye;
+    assert!(
+        (0..3).all(|i| (before[i] - after[i]).abs() < 0.02),
+        "{before:?} {after:?}"
+    );
+}

@@ -18,6 +18,7 @@ interface Exports {
   hear(run: number, rate: number, dt: number, songSeconds: number): void;
   hush(run: number): void;
   fly(run: number, isFlying: boolean): void;
+  roam(run: number, isOn: boolean): void;
   hold(run: number, forward: number, right: number, up: number, isBoosted: boolean): void;
   play(run: number, part: number, isDown: boolean): void;
   touch(run: number, index: number, x: number, y: number, isDown: boolean): void;
@@ -309,6 +310,11 @@ export class Run {
   /** Hands the camera to the viewer, or takes it back. */
   fly(isFlying: boolean): void {
     this.#core.fly(this.#run, isFlying);
+  }
+
+  /** Has the automatic camera roam about, or only drift. */
+  roam(isOn: boolean): void {
+    this.#core.roam(this.#run, isOn);
   }
 
   hold({ forward, right, up, isBoosted }: Keys): void {

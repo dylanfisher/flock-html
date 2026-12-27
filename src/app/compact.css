@@ -12,7 +12,6 @@ body {
 #keyboard,
 #keyboard-button,
 #help-button,
-#auto-camera,
 kbd {
   display: none;
 }
@@ -115,14 +114,13 @@ body:has(#controls.shown) :is(#bar, #hint) {
   flex: none;
 }
 
-#actions,
 #music-sources {
   flex: 1;
   flex-wrap: nowrap;
 }
 
 #controls #actions button {
-  flex: 1 1 auto;
+  flex: 1 1 30%;
   padding: 0 6px;
 }
 

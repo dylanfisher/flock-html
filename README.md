@@ -21,7 +21,8 @@ and music to react to, from the computer, a microphone or a song.
 | `Space` | Slows the flock to a stop, or sets it off again |
 | `Enter` | Full screen |
 
-On a phone, or in a narrow window, the controls are a sheet that a button at the bottom brings up.
+On a phone, or in a narrow window, the controls are a sheet that a button at the bottom brings up. The
+camera roams round the flock there, unless Auto camera is off or the device asks for less motion.
 
 | Gesture | Does |
 |---|---|

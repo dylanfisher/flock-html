@@ -313,6 +313,10 @@ Deno.test({
       "the sheet at the bottom",
       () => page.run("document.getElementById('controls').getBoundingClientRect().bottom === 700"),
     );
+    const isAuto = () => page.run("document.getElementById('auto-camera').ariaPressed");
+    equal([await isSeen("auto-camera"), await isAuto()], [true, "true"]);
+    await tap("auto-camera");
+    await until("the camera to stay", async () => await isAuto() === "false");
     await touch("touchStart", [195, 40]);
     await touch("touchEnd");
     await until("the sheet to go", async () => !(await isSeen("controls")));

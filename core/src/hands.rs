@@ -80,6 +80,8 @@ pub struct Hands {
     twist: f32,
     /// How far the camera was turned round and over.
     orbit: [f32; 2],
+    /// Whether the camera stays as it was turned.
+    keeps_view: bool,
     wanted_lean: [f32; 2],
     lean: [f32; 2],
     /// Seconds since the last tap.
@@ -178,6 +180,15 @@ impl Hands {
         self.wanted_lean = lean.map(|x| x.clamp(-1.0, 1.0));
     }
 
+    /// Leaves the camera where it is turned to, or has it go back to its own way.
+    pub fn keep_view(&mut self, keeps_view: bool) {
+        self.keeps_view = keeps_view;
+    }
+
+    pub fn is_touching(&self) -> bool {
+        self.fingers.iter().any(|x| x.is_down)
+    }
+
     /// Whether nothing the hands did still goes on.
     pub fn is_idle(&self) -> bool {
         self.fingers.iter().all(|x| !x.is_down && x.light == 0.0)
@@ -251,8 +262,10 @@ impl Hands {
             }
             self.squeeze *= (-dt / 0.12).exp();
             self.twist *= (-dt / 0.4).exp();
-            for turned in &mut self.orbit {
-                *turned *= (-dt / Self::RETURN_SECONDS).exp();
+            if !self.keeps_view {
+                for turned in &mut self.orbit {
+                    *turned *= (-dt / Self::RETURN_SECONDS).exp();
+                }
             }
             return;
         };

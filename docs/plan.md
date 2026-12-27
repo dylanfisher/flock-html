@@ -62,7 +62,8 @@ line with what was measured.
       bass notes among its kicks. Four million particles run at 60 frames a second in Chrome, as
       before. The owner has not watched it with music yet.
 - [ ] **10. Touch.** On a phone the controls are a sheet in reach of a thumb, one-line hints stand in
-      for the help box, and fingers and tilt move the flock. "Loading…" shows until it is up.
+      for the help box, and fingers and tilt move the flock. "Loading…" shows until it is up. The
+      automatic camera roams there, as its drift is too slow to see and there are no keys to fly by.
       Done when: each gesture and the tilt do what the README says on a real iPhone and Android phone,
       and frames stay smooth there.
       **Result so far, 2026-12-27:** they do in the core's tests and in Chrome's emulated phone. No real

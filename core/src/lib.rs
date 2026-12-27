@@ -20,6 +20,7 @@ pub mod pilot;
 pub mod play;
 pub mod rest;
 pub mod rest_sequence;
+pub mod roam;
 pub mod run;
 pub mod satellite_path;
 pub mod score;
