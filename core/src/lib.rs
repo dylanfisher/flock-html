@@ -25,6 +25,7 @@ pub mod score;
 pub mod seeded_random;
 pub mod settle;
 pub mod start;
+pub mod strikes;
 pub mod uniforms;
 pub mod vector;
 pub mod wander;

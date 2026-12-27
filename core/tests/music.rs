@@ -62,6 +62,72 @@ fn each_kick_is_heard_once_and_on_time() {
     }
 }
 
+/// How often the drum strikes, and when it first does, in what is heard after the first second.
+fn strikes(heard: &[Heard], drum: fn(&Heard) -> f32) -> Vec<f32> {
+    let mut last = f32::NEG_INFINITY;
+    (60..heard.len())
+        .filter(|&i| drum(&heard[i]) > drum(&heard[i - 1]) + 0.05)
+        .map(|i| (WINDOW + i * FRAME) as f32 / RATE)
+        .filter(|&t| {
+            let is_new = t - last > 0.1;
+            last = t;
+            is_new
+        })
+        .collect()
+}
+
+#[test]
+fn a_bass_line_is_not_taken_for_kicks_nor_a_kick_for_a_snare() {
+    let mut random = SeededRandom::new(2);
+    let samples: Vec<f32> = (0..(16.0 * RATE) as usize)
+        .map(|i| {
+            let t = i as f32 / RATE;
+            // A note with overtones every quarter second, a kick every second and a snare between.
+            let note = t % 0.25;
+            let ring = (note * 200.0).min(1.0) * (-note * 6.0).exp();
+            let bass: f32 = (1..9)
+                .map(|n| (TAU * 82.0 * n as f32 * t).sin() / n as f32)
+                .sum();
+            let (kick, snare) = (t % 1.0, (t + 0.5) % 1.0);
+            let noise = 0.6 * (random.draw() - 0.5) + 0.3 * (TAU * 200.0 * snare).sin();
+            0.12 * ring * bass
+                + 0.7 * (TAU * 52.0 * kick).sin() * (-kick * 16.0).exp()
+                + noise * (-snare * 18.0).exp()
+        })
+        .collect();
+    let heard = heard(&samples);
+    let kicks = strikes(&heard, |x| x.kick);
+    let snares = strikes(&heard, |x| x.snare);
+    assert!((14..=16).contains(&kicks.len()), "kicks at {kicks:?}");
+    assert!((14..=16).contains(&snares.len()), "snares at {snares:?}");
+    assert!(kicks.iter().all(|t| t % 1.0 < 0.08), "{kicks:?}");
+    assert!(snares.iter().all(|t| (t + 0.5) % 1.0 < 0.14), "{snares:?}");
+}
+
+#[test]
+fn after_a_drop_the_kicks_lead() {
+    let samples = track(120.0, &[(32.0, true), (24.0, false), (16.0, true)]);
+    let score = score(&samples);
+    let mut director = Director::new(1);
+    let everything = Heard {
+        level: 0.8,
+        bass: 0.8,
+        mids: 0.8,
+        highs: 0.8,
+        kick: 0.8,
+        snare: 0.8,
+        hat: 0.8,
+    };
+    let mut at = |t: f32| {
+        let place = Some(score.place(t));
+        director.step(1.0 / 60.0, Some(everything), place).heard
+    };
+    let hits: Vec<Heard> = (0..64 * 60).map(|i| at(i as f32 / 60.0)).collect();
+    let [before, after, later] = [50.0, 57.0, 63.0].map(|t: f32| hits[(t * 60.0) as usize]);
+    assert!(after.kick > 1.3 * later.kick && later.kick > before.kick);
+    assert!(after.snare == 0.0 && after.hat == 0.0 && later.snare > 0.7);
+}
+
 #[test]
 fn a_quiet_source_is_heard_as_a_loud_one_and_silence_is_not() {
     let loud = track(120.0, &[(10.0, true)]);

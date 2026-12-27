@@ -10,7 +10,9 @@ use crate::play::{Part, Play};
 use crate::score::Score;
 use crate::settle::Settle;
 use crate::start::{Clump, MOST_CLUMPS, clumps};
+use crate::strikes::Strikes;
 use crate::uniforms::Uniforms;
+use crate::vector::scaled;
 use crate::wander::Wander;
 
 /// What one frame of the page asks for.
@@ -31,6 +33,7 @@ pub struct Request {
 pub struct Run {
     wander: Wander,
     troubles: Troubles,
+    strikes: Strikes,
     /// The mood the viewer picked, and the one the flock is in on its way there.
     wanted: Mood,
     mood: Mood,
@@ -80,6 +83,7 @@ impl Run {
         Self {
             wander,
             troubles: Troubles::new(seed),
+            strikes: Strikes::new(seed),
             wanted: Mood::RESTING,
             mood: Mood::RESTING,
             director: Director::new(seed),
@@ -141,7 +145,15 @@ impl Run {
         let Heard {
             kick, snare, hat, ..
         } = direction.heard;
-        happenings.music = [kick, snare, hat, direction.burst];
+        happenings.music = [self.play.level(Part::Swirl), direction.burst, 0.0, 0.0];
+        let [x, y, z, _] = happenings.groups[0];
+        // In a split flock the middle is empty.
+        let heart = scaled([x, y, z], happenings.strengths[0]);
+        // The seconds that `Motion` moves the flock by, as a push is a speed over them.
+        let flock_dt = dt.clamp(0.0, Motion::LONGEST_STEP);
+        happenings.struck =
+            self.strikes
+                .step(settled as f32, flock_dt as f32, [kick, snare, hat], heart);
         happenings.lift[3] = direction.gather;
         let wave = &mut happenings.strengths[1];
         *wave = wave.max(1.6 * self.play.level(Part::Wave));

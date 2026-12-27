@@ -140,8 +140,60 @@ fn limited(v: vec3f, force: vec3f, held: vec3f, top: f32, floorSpeed: f32, numbe
     return way * max(next, 0.0);
 }
 
-// The velocity after a step, and the density the particle read.
-fn stepped(p: vec3f, v: vec3f, number: f32) -> vec4f {
+// How hard throw `which` throws a particle, 0 to 3: most a little and a few far, by their numbers and
+// by a band of the flock new to each throw, so the flock never moves as one sheet.
+fn throwStrength(p: vec3f, key: u32, which: u32) -> f32 {
+    let across = randomDirection(which * 7919u + 1u);
+    let wave = fract(1.5 * dot(p, across) + random01(which * 7919u));
+    let band = smoothstep(0.0, 1.0, abs(2.0 * wave - 1.0));
+    let pick = random01(key * 37u + which * 7919u);
+    return 3.0 * pick * pick * pick * pick * band;
+}
+
+// What the drums do to one particle: the push, the speed it may have past its top speed, and the
+// light it gets.
+struct Thrown { push: vec3f, speed: f32, light: f32 }
+
+fn thrownBy(p: vec3f, number: f32) -> Thrown {
+    let struck = u.happenings.struck;
+    let key = bitcast<u32>(number);
+    var thrown = Thrown(vec3f(0.0), 0.0, 0.0);
+    if (struck.kick.y > 0.0) {
+        let which = u32(struck.kick.w);
+        let strength = throwStrength(p, key, which);
+        thrown.push += struck.kick.x * strength * randomDirection(key * 53u + which * 4099u);
+        thrown.speed += struck.kick.y * strength;
+    }
+    if (struck.snare.y > 0.0) {
+        let which = u32(struck.snare.w);
+        let strength = throwStrength(p, key, which);
+        // Along the camera's right and then its left, fanned out along its up.
+        let view = u.viewProjection;
+        let right = normalize(vec3f(view[0].x, view[1].x, view[2].x));
+        let up = normalize(vec3f(view[0].y, view[1].y, view[2].y));
+        let side = select(-1.0, 1.0, (which & 1u) == 0u);
+        let way = side * right + 0.6 * dot(p, up) * up
+            + random01(key * 43u + which) * randomDirection(key * 41u + which * 6007u);
+        thrown.push += struck.snare.x * strength * way;
+        thrown.speed += struck.snare.y * strength * length(way);
+        thrown.light = struck.snare.z * min(2.0 * strength, 1.0);
+    }
+    for (var i = 0u; i < 2u; i++) {
+        let hat = struck.hats[i];
+        let which = u32(hat.w);
+        // A twentieth of the flock, another each time.
+        if (hat.z <= 0.0 || random01(key * 29u + which * 7919u) >= 0.05) { continue; }
+        thrown.push += hat.x * randomDirection(key * 31u + which * 6101u);
+        thrown.speed += hat.y;
+        thrown.light = max(thrown.light, hat.z);
+    }
+    return thrown;
+}
+
+struct Step { velocity: vec3f, density: f32, lit: f32 }
+
+// The velocity after a step, the density the particle read, and the light the hits add to it.
+fn stepped(p: vec3f, v: vec3f, number: f32) -> Step {
     let satellite = isSatellite(number);
     let at = gridPlace(p);
     var here: vec4f;
@@ -152,18 +204,22 @@ fn stepped(p: vec3f, v: vec3f, number: f32) -> vec4f {
     var held = vec3f(0.0);
     // How much faster than its usual top speed the particle may go, in top speeds.
     var alarm = 0.0;
+    var lit: f32;
     if (satellite) {
         here = textureSampleLevel(satelliteGrid, wrappedSampler, at, 0.0);
         slope = textureSampleLevel(satelliteSlopes, wrappedSampler, at, 0.0);
         curl = textureSampleLevel(satelliteCurls, wrappedSampler, at, 0.0).xyz;
         flow = flowAt(p, u.flowPhase.xyz, 1.7);
+        lit = textureSampleLevel(flows, gridSampler, at, 0.0).w;
         a = u.steer.w * (u.flow.y * flow - v);
         held = satellitePull(p, number);
     } else {
         here = textureSampleLevel(grid, gridSampler, at, 0.0);
         slope = textureSampleLevel(slopes, gridSampler, at, 0.0);
         curl = textureSampleLevel(curls, gridSampler, at, 0.0).xyz;
-        flow = textureSampleLevel(flows, gridSampler, at, 0.0).xyz;
+        let current = textureSampleLevel(flows, gridSampler, at, 0.0);
+        flow = current.xyz;
+        lit = current.w;
         let pull = textureSampleLevel(pulls, gridSampler, at, 0.0);
         alarm = pull.w;
         a = pull.xyz - (u.steer.w + u.wind.w) * v;
@@ -194,7 +250,10 @@ fn stepped(p: vec3f, v: vec3f, number: f32) -> vec4f {
     let quickness = 0.65 * sin(phase + u.phases.z)
         + 0.35 * sin(1.73 * phase + 37.0 * number + u.phases.w);
     let own = exp2(u.speed.w * quickness);
-    return vec4f(limited(v, a, held, u.speed.x * own * (1.0 + alarm), u.speed.y * own, number), density);
+    let thrown = thrownBy(p, number);
+    let top = u.speed.x * own * (1.0 + alarm) + thrown.speed;
+    let velocity = limited(v, a, held + thrown.push, top, u.speed.y * own, number);
+    return Step(velocity, density, lit + thrown.light);
 }
 
 // `light` as nine bits a color and a five-bit exponent they share.
@@ -212,7 +271,7 @@ fn steerParticles(@builtin(global_invocation_id) at: vec3u) {
     let number = places[id].w;
     let before = places[id].xyz;
     let next = stepped(before, unpackVelocity(velocities[id]), number);
-    let v = next.xyz;
+    let v = next.velocity;
     let p = before + v * u.frame.z;
     places[id] = vec4f(p, number);
     velocities[id] = packVelocity(v);
@@ -229,8 +288,7 @@ fn steerParticles(@builtin(global_invocation_id) at: vec3u) {
     if (!traced && (any(pixel < vec2f(0.0)) || any(pixel >= size))) { return; }
 
     let speed = length(v);
-    var light = particleLight(number, speed, next.w, head.w) * u.stackLow.w;
-    light *= 1.0 + 2.5 * rippleAt(p);
+    var light = particleLight(number, speed, next.density, head.w, next.lit) * u.stackLow.w;
     // Dark close to the eye, where a satellite's particle would cross the frame in a stroke.
     if (isSatellite(number)) {
         light *= u.look.y * smoothstep(0.35, 1.1, head.w) * select(1.0, 2.5, isDust(number));

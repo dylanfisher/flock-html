@@ -2,6 +2,7 @@ use std::f64::consts::TAU;
 
 use crate::mood::Mood;
 use crate::seeded_random::SeededRandom;
+use crate::strikes::Struck;
 use crate::vector::{Vec3, Vec4, added, cross, dot, mix, normalized, scaled, with_w};
 
 /// The most flocks a split makes and the most predators, and how many the shader's arrays hold.
@@ -20,7 +21,7 @@ pub struct Happenings {
     pub wave: Vec4,
     /// The way the wave lifts, square to that, and how far the flock is drawn together.
     pub lift: Vec4,
-    /// The kick, the snare and the hat as they strike, and a drop as it lands.
+    /// How hard the flock is swirled, and a drop as it lands.
     pub music: Vec4,
     /// How far out each ripple the viewer struck is, and the color they wash the flock with.
     pub ripples: Vec4,
@@ -29,6 +30,8 @@ pub struct Happenings {
     pub predators: [Vec4; MOST_PREDATORS],
     /// Where the smaller flocks gather. The w is 0 for those there are not.
     pub groups: [Vec4; MOST_GROUPS],
+    /// What the drums do.
+    pub struck: Struck,
 }
 
 /// Something that comes, lasts a while and goes, again and again.

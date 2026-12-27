@@ -14,6 +14,16 @@ struct Orb { center: vec4f, axis: vec4f }
 struct Satellite { middle: vec4f, along: vec4f, width: vec4f }
 struct PaletteColors { first: vec4f, second: vec4f, third: vec4f, rule: vec4f }
 
+// Laid out as `core/src/strikes.rs`.
+struct Struck {
+    waves: array<vec4f, 4>,
+    flashes: array<vec4f, 4>,
+    flashSizes: vec4f,
+    kick: vec4f,
+    snare: vec4f,
+    hats: array<vec4f, 2>,
+}
+
 // Laid out as `core/src/happenings.rs`.
 struct Happenings {
     strengths: vec4f,
@@ -24,6 +34,7 @@ struct Happenings {
     wash: vec4f,
     predators: array<vec4f, mostPredators>,
     groups: array<vec4f, mostGroups>,
+    struck: Struck,
 }
 
 // Laid out as `core/src/uniforms.rs`, which says what each value is.
@@ -90,21 +101,6 @@ fn nearCell(cell: vec3i, wraps: bool) -> vec3i {
 fn cellIndex(cell: vec3i, wraps: bool) -> u32 {
     let at = nearCell(cell, wraps);
     return u32((at.z * gridCells + at.y) * gridCells + at.x);
-}
-
-// How strong the viewer's ripples are at a place. Each is a shell that weakens as it goes.
-// `farthest` is `Play::FARTHEST` in the core.
-fn rippleAt(p: vec3f) -> f32 {
-    const farthest = 2.0;
-    let far = length(p);
-    var strength = 0.0;
-    for (var i = 0u; i < 4u; i++) {
-        let out = u.happenings.ripples[i];
-        if (out >= farthest) { continue; }
-        let off = (far - out) / 0.13;
-        strength += (1.0 - out / farthest) * exp(-off * off);
-    }
-    return strength;
 }
 
 fn isSatellite(number: f32) -> bool { return fract(number * 1429.0) < satelliteShare; }

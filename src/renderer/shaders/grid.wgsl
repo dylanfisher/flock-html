@@ -127,17 +127,84 @@ fn predatorPush(p: vec3f, predator: vec4f) -> vec4f {
     return fear * vec4f(4.5 * off / max(far, 1e-3), 3.5);
 }
 
-// The music's: a kick and a drop throw the flock out from its middle, a snare gives it a twist,
-// and before a drop it is drawn together.
+// The music's: a drop throws the flock out from its middle, and before one it is drawn together. The
+// viewer's swirl turns it.
 fn musicPull(p: vec3f) -> vec4f {
-    let music = u.happenings.music;
+    let swirl = u.happenings.music.x;
+    let burst = u.happenings.music.y;
     let gather = u.happenings.lift.w;
+    let out = p / max(length(p), 0.05);
+    let twist = 3.5 * swirl * cross(vec3f(0.0, 1.0, 0.0), p);
+    return vec4f(7.0 * burst * out + twist - 2.2 * gather * p,
+                 1.3 * swirl + 4.0 * burst + 0.8 * gather);
+}
+
+// What the kicks' waves do at a place: `push` as a pull, `light` where a front is, and `dark` the
+// share of its light the middle loses. A front carries what it passes outward and leaves it a little
+// further out, so the push is out ahead of it and back in behind.
+struct Waves { push: vec4f, light: f32, dark: f32 }
+
+fn wavesAt(p: vec3f) -> Waves {
+    // `Strikes::WAVE_SPEED` in the core, over the width of a front.
+    const width = 0.4;
+    const pace = 3.2 / width;
     let far = length(p);
-    let out = p / max(far, 0.05);
-    let thrown = (2.6 * music.x * exp(-3.0 * far * far) + 7.0 * music.w) * out;
-    let twist = 2.2 * music.y * cross(vec3f(0.0, 1.0, 0.0), p);
-    let alarm = 1.2 * music.x + 0.8 * music.y + 4.0 * music.w + 0.8 * gather;
-    return vec4f(thrown + twist - 2.2 * gather * p, alarm);
+    let out = p / max(far, 1e-4);
+    var found = Waves(vec4f(0.0), 0.0, 0.0);
+    for (var i = 0u; i < 4u; i++) {
+        let wave = u.happenings.struck.waves[i];
+        if (wave.y <= 0.0) { continue; }
+        let across = (far - wave.x) / width;
+        let risen = 1.0 - exp(-wave.x / (0.5 * width));
+        let bump = exp(-across * across);
+        let carried = risen * wave.y * pace * 0.5642 * bump;
+        found.push += vec4f(2.0 * across * pace * carried * out, carried / u.speed.x);
+        found.light = max(found.light,
+                          wave.z * risen * max((1.0 - 2.0 * across * across) * bump, 0.0));
+        found.dark = max(found.dark, wave.w * exp(-(far / 0.55) * (far / 0.55)));
+    }
+    return found;
+}
+
+// The light of the flashes at a place. Each lights an uneven patch where it starts, and from it thin
+// arms run out along the lines where two slow noises are both near 0, each as far as it happens to.
+fn flashesAt(p: vec3f) -> f32 {
+    const speed = 4.5;
+    var light = 0.0;
+    for (var i = 0u; i < 4u; i++) {
+        let size = u.happenings.struck.flashSizes[i];
+        if (size <= 0.0) { continue; }
+        let start = u.happenings.struck.flashes[i];
+        let far = length(p - start.xyz);
+        // Its own noise, by where it started.
+        let own = 40.0 * (start.x + 1.7 * start.y + 2.9 * start.z);
+        let first = slowWave(3.6 * p, 0.0, own);
+        let second = slowWave(3.6 * p.yzx + 1.3, 0.0, 1.9 * own);
+        let since = start.w - far * (1.0 + 0.35 * first) / speed;
+        if (since <= 0.0) { continue; }
+        let vigor = smoothstep(-0.5, 0.9, slowWave(1.9 * p.zxy, 0.0, 0.7 * own));
+        let arm = exp(-(first * first + second * second) / 0.09);
+        let edge = far / (0.26 * (1.0 + 0.3 * second));
+        let core = 10.0 * exp(-edge * edge);
+        let arms = 9.0 * arm * vigor * exp(-far / 0.7);
+        light += size * (core + arms) * smoothstep(0.0, 0.02, since) * exp(-since / 0.13);
+    }
+    return light;
+}
+
+// How strong the viewer's ripples are at a place. Each is a shell that weakens as it goes.
+// `farthest` is `Play::FARTHEST` in the core.
+fn rippleAt(p: vec3f) -> f32 {
+    const farthest = 2.0;
+    let far = length(p);
+    var strength = 0.0;
+    for (var i = 0u; i < 4u; i++) {
+        let out = u.happenings.ripples[i];
+        if (out >= farthest) { continue; }
+        let off = (far - out) / 0.13;
+        strength += (1.0 - out / farthest) * exp(-off * off);
+    }
+    return strength;
 }
 
 // The viewer's ripples throw what they pass outward.
@@ -145,9 +212,9 @@ fn ripplePull(p: vec3f) -> vec4f {
     return rippleAt(p) * vec4f(13.0 * p / max(length(p), 0.05), 6.0);
 }
 
-// Fills, for each cell: the density's slope, and in w how well the flow agrees there; the flow;
-// every pull that depends on the place alone, and in w how
-// alarmed a particle is there; and the curl of the mean velocity.
+// Fills, for each cell: the density's slope, and in w how well the flow agrees there; the flow, and
+// in w how much light the hits add there, as a share of a particle's own; every pull that depends on
+// the place alone, and in w how alarmed a particle is there; and the curl of the mean velocity.
 @compute @workgroup_size(4, 4, 4)
 fn fillFields(@builtin(global_invocation_id) at: vec3u) {
     let cell = vec3i(at);
@@ -157,7 +224,9 @@ fn fillFields(@builtin(global_invocation_id) at: vec3u) {
     textureStore(curls, at, vec4f(found.curl, 0.0));
 
     let flow = flowAt(center, u.flowPhase.xyz, u.flow.x);
-    textureStore(flows, at, vec4f(flow, 0.0));
+    let waves = wavesAt(center);
+    let lit = waves.light + flashesAt(center) + 2.5 * rippleAt(center);
+    textureStore(flows, at, vec4f(flow, (1.0 - waves.dark) * (1.0 + lit) - 1.0));
 
     // The wind blows one way in one layer and back in the next, so it draws the flock out without
     // carrying it off, and a slow, large curl bends it.
@@ -190,7 +259,7 @@ fn fillFields(@builtin(global_invocation_id) at: vec3u) {
         let room = 1.0 - smoothstep(0.5 * u.steer.y, 1.2 * u.steer.y, density);
         pull += u.slime.x * room * u.speed.x * 4.0 * climb / (length(climb) + 0.2);
     }
-    var stir = musicPull(center) + ripplePull(center);
+    var stir = musicPull(center) + waves.push + ripplePull(center);
     if (u.happenings.strengths.x > 0.0) { stir += splitPull(center); }
     if (u.happenings.strengths.y > 0.0) { stir += wavePull(center); }
     for (var i = 0u; i < mostPredators; i++) {

@@ -35,7 +35,7 @@ line with what was measured.
       Done when: made-up songs give the right beats, sections and drops, and Chrome shares a tab's
       audio with the page.
       **Result, 2026-12-27:** both hold. A 44-second song is read in 0.05 s, and stills show the
-      flock gather before the drop and burst on it. No real music has been tried.
+      flock gather before the drop and burst on it.
 - [x] **7. Flying.** WASD takes the camera round a focal point and through it, Shift builds up speed,
       and two things for the flock to do are on offer at a time.
       Done when: no flight makes the camera or the view jump, and a picked effect happens.
@@ -48,3 +48,14 @@ line with what was measured.
       Done when: every key changes the picture within a tenth of a second.
       **Result, 2026-12-27:** it does in the core's tests, and stills show the colors, the squeeze
       and the ripple. The owner has not played it yet.
+- [x] **9. Hits like music-player's.** A kick sends a wave out from the middle, throws each particle
+      its own way and dims the middle. A snare throws them to one side, then to the other. A hat
+      makes a few spark. From kicks and snares a flash runs out through the flock. Hits are harder
+      the more the music drives, and kicks lead for four seconds after a drop. Kicks are told from
+      bass notes as music-player's `DrumTracker` does.
+      Done when: a steady kick in a real song is heard once a beat, the light answers it within a
+      tenth of a second, and frames stay as fast as they were.
+      **Result, 2026-12-27:** twelve of music-player's test songs were heard. Techno and house give
+      one kick a beat. A dubstep kick under a held bass is missed, and "Billie Jean" still has some
+      bass notes among its kicks. Four million particles run at 60 frames a second in Chrome, as
+      before. The owner has not watched it with music yet.

@@ -201,7 +201,7 @@ impl Play {
     pub fn conduct(&self, direction: &mut Direction) {
         let heard = &mut direction.heard;
         heard.kick = heard.kick.max(self.level(Part::Kick));
-        heard.snare = heard.snare.max(self.level(Part::Snare)) + 1.6 * self.level(Part::Swirl);
+        heard.snare = heard.snare.max(self.level(Part::Snare));
         heard.hat = heard.hat.max(self.level(Part::Sparkle));
         direction.gather = direction.gather.max(self.level(Part::Squeeze));
         direction.burst = direction.burst.max(self.level(Part::Burst));

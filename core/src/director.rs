@@ -3,6 +3,7 @@ use crate::mood::Mood;
 use crate::picture::Picture;
 use crate::score::Place;
 use crate::seeded_random::SeededRandom;
+use crate::vector::mix;
 
 /// What the music asks of the flock in one frame. All zero, nothing.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -31,9 +32,11 @@ impl Direction {
 
     pub fn direct(&self, picture: &mut Picture) {
         let Heard { level, kick, .. } = self.heard;
-        picture.top_speed *= 1.0 + 0.5 * level + 0.5 * kick;
+        picture.top_speed *= 1.0 + 0.5 * level + 0.25 * kick;
         picture.spread *= 1.0 - 0.45 * self.gather;
-        picture.light *= (1.0 + 0.3 * kick + 0.5 * self.burst) * (1.0 - 0.45 * self.gather);
+        // A hit's own light is where it strikes, and this only what the whole flock gets of it.
+        picture.light *= (1.0 + 0.35 * self.energy + 0.25 * kick + 0.5 * self.burst)
+            * (1.0 - 0.45 * self.gather);
         picture.camera_distance *= 1.0 - 0.12 * self.gather - 0.03 * kick + 0.12 * self.burst;
     }
 }
@@ -56,6 +59,8 @@ pub struct Director {
     division: f32,
     wanted_division: f32,
     burst: f32,
+    /// Seconds since the last drop.
+    since_drop: f32,
     gather: f32,
     section: Option<usize>,
 }
@@ -67,6 +72,8 @@ impl Director {
     pub const TURN_SECONDS: f64 = 8.0;
     /// How long before a section that isn't dropped into the flock starts on its shape.
     const LEAD: f32 = 4.0;
+    /// How long after a drop its kicks lead: about eight beats.
+    const AFTER_DROP: f32 = 4.0;
     /// The least time between two turns that are only heard.
     const SHORTEST_TURN: f32 = 14.0;
 
@@ -83,6 +90,7 @@ impl Director {
             division: 0.0,
             wanted_division: 0.0,
             burst: 0.0,
+            since_drop: f32::INFINITY,
             gather: 0.0,
             section: None,
         }
@@ -98,6 +106,7 @@ impl Director {
         self.heard = heard.unwrap_or_default();
         self.burst *= (-dt / 0.9).exp();
         self.since_turn += dt;
+        self.since_drop += dt;
 
         let mut turns = false;
         let mut gather = 0.0;
@@ -116,6 +125,7 @@ impl Director {
                 let is_landing = self.section == Some(place.section.wrapping_sub(1));
                 if is_landing && place.drop > 0.0 && place.since < 0.5 {
                     self.burst = 0.5 + 0.5 * place.drop;
+                    self.since_drop = 0.0;
                 }
                 self.section = Some(section);
             }
@@ -139,6 +149,7 @@ impl Director {
         };
         self.division += (self.wanted_division - self.division) * toward(1.0);
 
+        let [kick, others] = self.force(energy);
         let part = self.presence;
         let felt = |x: f32| x * part;
         Direction {
@@ -149,15 +160,30 @@ impl Director {
                 bass: felt(self.heard.bass),
                 mids: felt(self.heard.mids),
                 highs: felt(self.heard.highs),
-                kick: felt(self.heard.kick),
-                snare: felt(self.heard.snare),
-                hat: felt(self.heard.hat),
+                kick: felt(kick * self.heard.kick),
+                snare: felt(others * self.heard.snare),
+                hat: felt(others * self.heard.hat),
             },
             gather: felt(self.gather),
             burst: felt(self.burst),
             turns,
             beat: place.map_or(0.0, |x| x.beat),
         }
+    }
+
+    /// How hard a kick and the other drums land: harder the more the music drives, and a kick with
+    /// little else around it hard as well. After a drop the kicks land harder still, and the others
+    /// stay out of their way.
+    fn force(&self, energy: f32) -> [f32; 2] {
+        let share = |x: f32, low: f32, high: f32| ((x - low) / (high - low)).clamp(0.0, 1.0);
+        let drive = share(energy, 0.2, 0.65);
+        let alone = 1.0 - share(0.5 * (self.heard.mids + self.heard.highs), 0.2, 0.45);
+        let fresh = 1.0 - share(self.since_drop, 2.0, Self::AFTER_DROP);
+        let kick = mix(0.45, 1.0, drive).max(0.9 * alone);
+        [
+            kick * (1.0 + 0.5 * fresh),
+            mix(0.4, 1.0, drive) * (1.0 - fresh),
+        ]
     }
 
     /// Finds drops and new sections by ear alone, a moment after they come. Returns whether one
@@ -178,6 +204,7 @@ impl Director {
         }
         if is_drop {
             self.burst = 1.0;
+            self.since_drop = 0.0;
             return true;
         }
         self.since_turn > Self::SHORTEST_TURN && (self.now - self.usual).abs() > 0.16

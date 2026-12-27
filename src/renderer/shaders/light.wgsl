@@ -35,7 +35,8 @@ fn heated(color: vec3f, amount: f32) -> vec3f {
     return hot * min(cap / max(brightestOf(hot), 1e-6), 1.0);
 }
 
-fn particleLight(number: f32, speed: f32, density: f32, depth: f32) -> vec3f {
+// `lit` is how much light the hits add to a particle, as a share of its own.
+fn particleLight(number: f32, speed: f32, density: f32, depth: f32, lit: f32) -> vec3f {
     let far = smoothstep(u.look.w, u.look.w + 2.2, depth);
     let rate = speed / u.speed.x;
     let crowd = saturate(density / u.steer.y - 1.0);
@@ -47,12 +48,10 @@ fn particleLight(number: f32, speed: f32, density: f32, depth: f32) -> vec3f {
     let end = select(u.farTint, u.nearTint, far < 0.5);
     color = mix(color, end.rgb * brightestOf(color), end.w * abs(2.0 * far - 1.0));
     color = heated(color, 0.37 * smoothstep(0.72, 1.0, saturate(rate)) * crowd);
+    color = heated(color, saturate(0.08 * lit));
     let wash = u.happenings.wash;
     color = mix(color, wash.rgb * brightestOf(color), wash.w);
     // A few particles have most of the light. The mean of this over the numbers is 1.
     let law = (u.look.z + 1.0) * pow(max(number, 1e-3), u.look.z);
-    // A few others glint with each hat.
-    let glint = fract(number * 6323.0 + 0.37 * f32(u.ticks.x & 63u)) < 0.03;
-    let shine = select(1.0, 1.0 + 9.0 * u.happenings.music.z, glint);
-    return color * (shine * mix(1.0, 0.2, far) * law * (0.4 + 1.2 * saturate(rate)));
+    return color * ((1.0 + lit) * mix(1.0, 0.2, far) * law * (0.4 + 1.2 * saturate(rate)));
 }
