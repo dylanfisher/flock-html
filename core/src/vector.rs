@@ -35,3 +35,7 @@ pub fn mix(from: f32, to: f32, share: f32) -> f32 {
 pub fn mixed<const N: usize>(from: [f32; N], to: [f32; N], share: f32) -> [f32; N] {
     std::array::from_fn(|i| mix(from[i], to[i], share))
 }
+
+pub fn added(a: Vec3, b: Vec3) -> Vec3 {
+    [a[0] + b[0], a[1] + b[1], a[2] + b[2]]
+}

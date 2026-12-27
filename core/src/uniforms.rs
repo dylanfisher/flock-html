@@ -1,3 +1,4 @@
+use crate::happenings::Happenings;
 use crate::palette_colors::PaletteColors;
 use crate::vector::Vec4;
 
@@ -69,6 +70,8 @@ pub struct Uniforms {
     pub tracer_tint: Vec4,
     /// The tracers' share of the flock, their streak in seconds, and in w their light.
     pub tracers: Vec4,
+    /// What the screensaver has no part of. Last, so all before it lies as there.
+    pub happenings: Happenings,
 }
 
 /// A place the flock gathers around but keeps out of.

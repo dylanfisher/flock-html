@@ -93,8 +93,43 @@ fn orbPull(p: vec3f, orb: Orb) -> vec3f {
     return strength * (radial * outward + around * cross(orb.axis.xyz, outward));
 }
 
+// A wave that rolls through the flock: each place goes round in a circle, a little later the
+// further along it lies.
+fn wavePull(p: vec3f) -> vec4f {
+    let h = u.happenings;
+    let angle = dot(p, h.wave.xyz) * h.wave.w - h.strengths.w;
+    return h.strengths.y
+        * vec4f(1.6 * (sin(angle) * h.lift.xyz + 0.7 * cos(angle) * h.wave.xyz), 1.3);
+}
+
+// Draws each place to the nearest of the smaller flocks, past the size one of them has.
+fn splitPull(p: vec3f) -> vec4f {
+    var way = vec3f(0.0);
+    var nearest = 1e6;
+    for (var i = 0u; i < mostGroups; i++) {
+        let group = u.happenings.groups[i];
+        let off = group.xyz - p;
+        if (group.w > 0.0 && length(off) < nearest) {
+            nearest = length(off);
+            way = off;
+        }
+    }
+    let past = smoothstep(0.2, 0.6, nearest);
+    return u.happenings.strengths.x * past * vec4f(1.3 * way / max(nearest, 1e-3), 1.0)
+        * vec4f(vec3f(0.7 + 0.5 * u.happenings.strengths.z), u.happenings.strengths.z);
+}
+
+// Drives the flock out of a predator's way, hard beside it and less further off.
+fn predatorPush(p: vec3f, predator: vec4f) -> vec4f {
+    let off = p - predator.xyz;
+    let far = length(off);
+    let fear = predator.w * exp(-(far / 0.36) * (far / 0.36));
+    return fear * vec4f(4.5 * off / max(far, 1e-3), 3.5);
+}
+
 // Fills, for each cell: the density's slope, and in w how well the flow agrees there; the flow;
-// every pull that depends on the place alone; and the curl of the mean velocity.
+// every pull that depends on the place alone, and in w how
+// alarmed a particle is there; and the curl of the mean velocity.
 @compute @workgroup_size(4, 4, 4)
 fn fillFields(@builtin(global_invocation_id) at: vec3u) {
     let cell = vec3i(at);
@@ -137,5 +172,12 @@ fn fillFields(@builtin(global_invocation_id) at: vec3u) {
         let room = 1.0 - smoothstep(0.5 * u.steer.y, 1.2 * u.steer.y, density);
         pull += u.slime.x * room * u.speed.x * 4.0 * climb / (length(climb) + 0.2);
     }
-    textureStore(pulls, at, vec4f(pull, 0.0));
+    var stir = vec4f(0.0);
+    if (u.happenings.strengths.x > 0.0) { stir += splitPull(center); }
+    if (u.happenings.strengths.y > 0.0) { stir += wavePull(center); }
+    for (var i = 0u; i < mostPredators; i++) {
+        let predator = u.happenings.predators[i];
+        if (predator.w > 0.0) { stir += predatorPush(center, predator); }
+    }
+    textureStore(pulls, at, vec4f(pull, 0.0) + stir);
 }

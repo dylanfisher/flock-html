@@ -12,6 +12,7 @@ interface Exports {
     slices: number,
   ): void;
   is_still(run: number): number;
+  set_mood(run: number, energy: number, division: number): void;
   skip(run: number): void;
   uniforms(run: number): number;
   clumps(run: number): number;
@@ -20,6 +21,8 @@ interface Exports {
   uniforms_bytes(): number;
   clumps_bytes(): number;
   most_clumps(): number;
+  most_groups(): number;
+  most_predators(): number;
   orb_count(): number;
   satellite_count(): number;
   slice_length(): number;
@@ -32,12 +35,20 @@ export interface CoreConstants {
   readonly uniformsBytes: number;
   readonly clumpsBytes: number;
   readonly mostClumps: number;
+  readonly mostGroups: number;
+  readonly mostPredators: number;
   readonly orbCount: number;
   readonly satelliteCount: number;
   /** The particles in a slice. The flock is a whole number of slices. */
   readonly sliceLength: number;
   readonly gridCells: number;
   readonly gridHalfWidth: number;
+}
+
+/** How the flock behaves: how wild it is, and how far it lives as many flocks. Both 0 to 1. */
+export interface Mood {
+  readonly energy: number;
+  readonly division: number;
 }
 
 /** A frame to step the flock to. */
@@ -65,12 +76,16 @@ export interface Bars {
   closeness: number;
 }
 
+export type Happening = "splitting up" | "rolling waves" | "predators";
+
 /** What the flock is doing, for a person to read. */
 export interface Glance {
   shape: Shape;
   /** The shape it is easing from, while it does. */
   from: Shape | undefined;
   bars: Bars;
+  /** What is happening on top of the shape, each strong enough to see. */
+  happenings: Happening[];
   /** The palette, each color as red, green and blue from 0 to 1 in Display P3. */
   colors: number[][];
 }
@@ -91,6 +106,8 @@ export class Core {
       uniformsBytes: core.uniforms_bytes(),
       clumpsBytes: core.clumps_bytes(),
       mostClumps: core.most_clumps(),
+      mostGroups: core.most_groups(),
+      mostPredators: core.most_predators(),
       orbCount: core.orb_count(),
       satelliteCount: core.satellite_count(),
       sliceLength: core.slice_length(),
@@ -112,7 +129,20 @@ export class Core {
 }
 
 /** The fields of `Glance` in `core/src/glance.rs`, in order. */
-type Glanced = [number, number, number, number, number, number, number, number, ...number[]];
+type Glanced = [
+  number,
+  number,
+  number,
+  number,
+  number,
+  number,
+  number,
+  number,
+  number,
+  number,
+  number,
+  ...number[],
+];
 
 /** One run of the flock. Each step leaves what the shaders read in `uniforms`. */
 export class Run {
@@ -140,6 +170,11 @@ export class Run {
     return this.#core.is_still(this.#run) !== 0;
   }
 
+  /** Has the flock ease into another mood. */
+  setMood({ energy, division }: Mood): void {
+    this.#core.set_mood(this.#run, energy, division);
+  }
+
   /** Eases to the next resting shape without waiting for this visit to end. */
   skip(): void {
     this.#core.skip(this.#run);
@@ -150,15 +185,34 @@ export class Run {
       this.#core.glance(this.#run),
       this.#core.glance_bytes(),
     );
-    const [shape, last, share, spread, speed, wind, streaks, closeness, ...rgb] = new Float32Array(
+    const [
+      shape,
+      last,
+      share,
+      spread,
+      speed,
+      wind,
+      streaks,
+      closeness,
+      split,
+      wave,
+      predator,
+      ...rgb
+    ] = new Float32Array(
       buffer,
       byteOffset,
       byteLength / 4,
     ) as Iterable<number> as Glanced;
+    const happenings: [Happening, number][] = [
+      ["splitting up", split],
+      ["rolling waves", wave],
+      ["predators", predator],
+    ];
     return {
       shape: SHAPES[shape]!,
       from: share < 1 && last !== shape ? SHAPES[last] : undefined,
       bars: { spread, speed, wind, streaks, closeness },
+      happenings: happenings.filter(([, strength]) => strength > 0.2).map(([name]) => name),
       colors: [rgb.slice(0, 3), rgb.slice(3, 6), rgb.slice(6, 9)],
     };
   }

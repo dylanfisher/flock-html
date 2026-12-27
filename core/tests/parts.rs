@@ -2,6 +2,8 @@
 
 use flock_core::cycle::Cycle;
 use flock_core::drift::Drift;
+use flock_core::happenings::Happenings;
+use flock_core::mood::Mood;
 use flock_core::motion::{Frame, Motion};
 use flock_core::seeded_random::SeededRandom;
 use flock_core::settle::Settle;
@@ -86,7 +88,7 @@ fn still_stays_still() {
 /// would by then move in steps of 1/128 of a second.
 #[test]
 fn the_uniforms_move_as_finely_after_a_day() {
-    let picture = Wander::new(3).step(0.0);
+    let picture = Wander::new(3).step(0.0, Mood::RESTING);
     let mut motion = Motion::new(5);
     let mut phase = |dt| {
         let frame = Frame {
@@ -95,7 +97,9 @@ fn the_uniforms_move_as_finely_after_a_day() {
             slices: 1,
             fade_in: 1.0,
         };
-        motion.step(&picture, dt, frame).phases[2]
+        motion
+            .step(&picture, Happenings::default(), dt, frame)
+            .phases[2]
     };
     // A day at the longest step.
     for _ in 0..24 * 3600 * 30 {

@@ -84,6 +84,7 @@ export class Stage {
     const [seed, flockSeed] = crypto.getRandomValues(new Uint32Array(2));
     const pipelines = await createPipelines(device, core.constants, format);
     const run = core.createRun(seed!, flockSeed!);
+    run.setMood(settings.mood);
     const flock = new Flock(device, core, pipelines, run, flockSeed!);
     const small = await flock.form(FORMING.small);
     flock.resize(TIMED_SLICES);
@@ -147,23 +148,22 @@ export class Stage {
     return this.#run.glance;
   }
 
-  get isPaused(): boolean {
-    return this.#isPaused;
-  }
-
-  /** Slows the flock to a stop, or sets it off again. */
-  togglePause(): void {
+  /** Slows the flock to a stop, or sets it off again. Returns whether it is now paused. */
+  togglePause(): boolean {
     this.#isPaused = !this.#isPaused;
+    return this.#isPaused;
   }
 
   /** Eases to the next resting shape. */
   skip(): void {
-    this.#isPaused = false;
     this.#run.skip();
   }
 
   apply(settings: Settings): void {
+    const { slices, savesPower } = this.#settings;
     this.#settings = settings;
+    this.#run.setMood(settings.mood);
+    if (slices === settings.slices && savesPower === settings.savesPower) return;
     this.#budget.reset(mostSlices(settings));
     this.#isStale = true;
   }

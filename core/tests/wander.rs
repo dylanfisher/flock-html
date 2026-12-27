@@ -1,15 +1,16 @@
 mod fields;
 
 use fields::{Field, fields};
+use flock_core::mood::Mood;
 use flock_core::picture::Picture;
 use flock_core::wander::Wander;
 
 /// Steps `wander` on for `seconds` and checks every field of every frame.
 fn expect_smooth(wander: &mut Wander, seconds: f64, dt: f64) {
     let fields = fields();
-    let mut last = wander.step(dt);
+    let mut last = wander.step(dt, Mood::RESTING);
     for frame in 0..(seconds / dt) as usize {
-        let next = wander.step(dt);
+        let next = wander.step(dt, Mood::RESTING);
         for field in &fields {
             let value = (field.value)(&next);
             let change = field.change(&last, &next);
@@ -31,9 +32,9 @@ fn pictures(count: usize, every: f64, seed: u32, dt: f64) -> Vec<Picture> {
     (0..count)
         .map(|_| {
             for _ in 1..steps {
-                wander.step(dt);
+                wander.step(dt, Mood::RESTING);
             }
-            wander.step(dt)
+            wander.step(dt, Mood::RESTING)
         })
         .collect()
 }
@@ -55,7 +56,7 @@ fn a_day_later_it_is_as_smooth_as_at_the_start() {
     let mut wander = Wander::new(9);
     expect_smooth(&mut wander, 300.0, 1.0 / 60.0);
     for _ in 0..24 * 3600 * 4 {
-        wander.step(0.25);
+        wander.step(0.25, Mood::RESTING);
     }
     expect_smooth(&mut wander, 300.0, 1.0 / 60.0);
 }
@@ -90,17 +91,20 @@ fn the_frame_rate_does_not_change_the_picture() {
 fn hiding_the_tab_does_not_jump_the_picture() {
     let mut hidden = Wander::new(6);
     for _ in 0..1000 {
-        hidden.step(0.1);
+        hidden.step(0.1, Mood::RESTING);
     }
     let mut shown = hidden.clone();
-    assert_eq!(hidden.step(8.0 * 3600.0), shown.step(Wander::LONGEST_STEP));
+    assert_eq!(
+        hidden.step(8.0 * 3600.0, Mood::RESTING),
+        shown.step(Wander::LONGEST_STEP, Mood::RESTING)
+    );
 }
 
 #[test]
 fn a_clock_that_steps_back_holds_the_picture() {
     let mut wander = Wander::new(6);
-    let last = wander.step(0.1);
-    assert_eq!(wander.step(-5.0), last);
+    let last = wander.step(0.1, Mood::RESTING);
+    assert_eq!(wander.step(-5.0, Mood::RESTING), last);
 }
 
 #[test]
@@ -129,9 +133,12 @@ fn the_orbit_goes_both_ways() {
 #[test]
 fn skipping_eases_to_another_rest_with_no_jump() {
     let mut wander = Wander::new(3);
-    let before = wander.step(1.0 / 60.0);
+    let before = wander.step(1.0 / 60.0, Mood::RESTING);
     wander.skip();
     expect_smooth(&mut wander, 100.0, 1.0 / 60.0);
     // Every rest's palette differs from the last one's.
-    assert_ne!(wander.step(1.0 / 60.0).palette, before.palette);
+    assert_ne!(
+        wander.step(1.0 / 60.0, Mood::RESTING).palette,
+        before.palette
+    );
 }

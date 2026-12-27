@@ -1,5 +1,7 @@
 import { Core } from "../core/core.ts";
-import { element, HelpBox } from "./help_box.ts";
+import { Controls } from "./controls.ts";
+import { element } from "./dom.ts";
+import { HelpBox } from "./help_box.ts";
 import { loadSettings, saveSettings } from "./settings.ts";
 import { Stage } from "./stage.ts";
 
@@ -20,16 +22,18 @@ async function main(): Promise<void> {
   let stage: Stage | undefined;
   let starts = 0;
 
-  new HelpBox(
+  const help = new HelpBox(() => stage && { stats: stage.stats, glance: stage.glance });
+  new Controls(
     {
-      togglePause: () => stage?.togglePause(),
+      togglePause: () => stage?.togglePause() ?? false,
       skip: () => stage?.skip(),
       change: (changed) => {
         settings = changed;
         saveSettings(settings);
         stage?.apply(settings);
       },
-      state: () => stage && { stats: stage.stats, glance: stage.glance, isPaused: stage.isPaused },
+      toggleHelp: () => help.toggle(),
+      closeHelp: () => help.close(),
     },
     settings,
     core.constants.sliceLength,

@@ -4,7 +4,12 @@
 //! uniforms of every 1250th of 20,000 steps, all as little-endian 32-bit values. One unused slot, the gray
 //! palette's first w, was set to 0 there as it is here.
 
+use std::mem::offset_of;
+
+use flock_core::happenings::Happenings;
+use flock_core::mood::Mood;
 use flock_core::motion::{Frame, Motion};
+use flock_core::rest_sequence::Visits;
 use flock_core::start::clumps;
 use flock_core::uniforms::Uniforms;
 use flock_core::wander::Wander;
@@ -50,14 +55,16 @@ fn the_uniforms_are_the_screensavers() {
         for clump in &clumps(seed)[..count] {
             expect_close(&words(clump), &mut theirs, "a clump");
         }
-        let mut wander = Wander::new(seed);
+        let mut wander = Wander::with_visits(seed, Visits::SCREENSAVER);
         let mut motion = Motion::new(seed + 100);
         for step in 1..=20_000 {
-            let picture = wander.step(0.25);
-            let uniforms: Uniforms = motion.step(&picture, 1.0 / 30.0, frame);
+            let picture = wander.step(0.25, Mood::RESTING);
+            let uniforms: Uniforms =
+                motion.step(&picture, Happenings::default(), 1.0 / 30.0, frame);
             if step % 1250 == 0 {
                 let what = format!("seed {seed}, step {step}");
-                expect_close(&words(&uniforms), &mut theirs, &what);
+                let shared = offset_of!(Uniforms, happenings) / 4;
+                expect_close(&words(&uniforms)[..shared], &mut theirs, &what);
             }
         }
     }

@@ -1,5 +1,5 @@
 use flock_core::rest::{Rest, RestKind};
-use flock_core::rest_sequence::RestSequence;
+use flock_core::rest_sequence::{RestSequence, Visits};
 
 struct Visit {
     kind: RestKind,
@@ -12,7 +12,7 @@ struct Visit {
 /// a new visit, so a kind that followed itself would show.
 fn visits(seed: u32, hours: f64) -> Vec<Visit> {
     let dt = 0.25;
-    let mut sequence = RestSequence::new(seed);
+    let mut sequence = RestSequence::new(seed, Visits::LIVELY);
     let mut visits = Vec::new();
     let (mut kind, mut length) = (sequence.kind(), sequence.length());
     let (mut start, mut spread) = (0.0, 0.0);
@@ -34,24 +34,24 @@ fn visits(seed: u32, hours: f64) -> Vec<Visit> {
 }
 
 #[test]
-fn every_kind_comes_round_within_the_hour() {
+fn every_kind_comes_round_within_ten_minutes() {
     for seed in [1, 2, 3, 40] {
         let visits = visits(seed, 12.0);
         for kind in RestKind::ALL {
             let mut last_end = 0.0;
             for visit in visits.iter().filter(|visit| visit.kind == kind) {
-                assert!(visit.start - last_end < 3600.0);
+                assert!(visit.start - last_end < 600.0);
                 last_end = visit.start + visit.seconds;
             }
-            assert!(12.0 * 3600.0 - last_end < 3600.0);
+            assert!(12.0 * 3600.0 - last_end < 600.0);
         }
     }
 }
 
 #[test]
-fn visits_last_two_to_five_minutes() {
+fn visits_last_half_a_minute_to_seventy_seconds() {
     for visit in visits(5, 24.0) {
-        assert!((119.7..=300.3).contains(&visit.seconds));
+        assert!((34.7..=70.3).contains(&visit.seconds));
     }
 }
 
@@ -80,7 +80,7 @@ fn a_second_visit_is_not_the_first_again() {
 #[test]
 fn the_palette_changes_every_visit_with_no_jump() {
     let dt = 0.25;
-    let mut sequence = RestSequence::new(5);
+    let mut sequence = RestSequence::new(5, Visits::LIVELY);
     let mut last = sequence.step(dt);
     let mut length = sequence.length();
     let mut changes = 0;
@@ -119,7 +119,7 @@ fn seconds_of_change(sequence: &mut RestSequence) -> f64 {
 
 #[test]
 fn a_skip_starts_a_short_ease_to_another_kind() {
-    let mut sequence = RestSequence::new(5);
+    let mut sequence = RestSequence::new(5, Visits::LIVELY);
     // The first visit has no rest to ease from, but keeps its ease's length.
     for _ in 0..50 {
         sequence.step(1.0);
@@ -133,7 +133,7 @@ fn a_skip_starts_a_short_ease_to_another_kind() {
 
 #[test]
 fn a_skip_during_an_ease_waits_for_its_end() {
-    let mut sequence = RestSequence::new(5);
+    let mut sequence = RestSequence::new(5, Visits::LIVELY);
     for _ in 0..50 {
         sequence.step(1.0);
     }

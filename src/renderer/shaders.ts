@@ -31,6 +31,8 @@ const gridHalfWidth = ${constants.gridHalfWidth};
 const orbCount = ${constants.orbCount}u;
 const satelliteCount = ${constants.satelliteCount}u;
 const mostClumps = ${constants.mostClumps}u;
+const mostGroups = ${constants.mostGroups}u;
+const mostPredators = ${constants.mostPredators}u;
 const splatScale = f32(${SPLAT_SCALE});
 ${common}`;
   return {

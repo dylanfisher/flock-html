@@ -1,10 +1,32 @@
 use crate::rest::{Rest, RestKind};
 use crate::seeded_random::SeededRandom;
 
+/// How long the rests and the eases between them last, each its shortest and longest seconds.
+#[derive(Clone, Copy, Debug)]
+pub struct Visits {
+    pub visit: (f32, f32),
+    /// Part of the visit it leads into, and shorter than any visit, so an ease always finishes.
+    pub ease: (f32, f32),
+}
+
+impl Visits {
+    /// The page's: a viewer who stays a few minutes sees every shape.
+    pub const LIVELY: Self = Self {
+        visit: (35.0, 70.0),
+        ease: (10.0, 16.0),
+    };
+    /// The macOS screensaver's.
+    pub const SCREENSAVER: Self = Self {
+        visit: (120.0, 300.0),
+        ease: (20.0, 40.0),
+    };
+}
+
 /// The endless run of rests: which is on, for how long, and the ease from one to the next.
 #[derive(Clone)]
 pub struct RestSequence {
     random: SeededRandom,
+    visits: Visits,
     /// The kinds still to come before all five are shuffled again, the next one last. Taking
     /// each once a shuffle keeps any kind from being gone longer than eight visits.
     bag: Vec<RestKind>,
@@ -20,22 +42,19 @@ pub struct RestSequence {
 }
 
 impl RestSequence {
-    /// A visit's shortest and longest seconds.
-    const VISIT_SECONDS: (f32, f32) = (120.0, 300.0);
-    /// Part of the visit it leads into, and shorter than any visit, so an ease always finishes.
-    const EASE_SECONDS: (f32, f32) = (20.0, 40.0);
     /// The ease to a rest the viewer asked for, short enough to see that something happened.
     pub const SKIP_EASE_SECONDS: f64 = 8.0;
 
-    pub fn new(seed: u32) -> Self {
+    pub fn new(seed: u32, visits: Visits) -> Self {
         let mut random = SeededRandom::new(seed);
         let mut bag = Self::shuffled(None, &mut random);
         let kind = Self::take(&mut bag);
         let to = Rest::new(kind, None, &mut random);
-        let length = Self::seconds(Self::VISIT_SECONDS, &mut random);
-        let ease = Self::seconds(Self::EASE_SECONDS, &mut random);
+        let length = Self::seconds(visits.visit, &mut random);
+        let ease = Self::seconds(visits.ease, &mut random);
         Self {
             random,
+            visits,
             bag,
             kind,
             last_kind: kind,
@@ -92,8 +111,8 @@ impl RestSequence {
         self.kind = Self::take(&mut self.bag);
         self.from = self.to;
         self.to = Rest::new(self.kind, Some(self.from.palette), &mut self.random);
-        self.length = Self::seconds(Self::VISIT_SECONDS, &mut self.random);
-        self.ease = Self::seconds(Self::EASE_SECONDS, &mut self.random);
+        self.length = Self::seconds(self.visits.visit, &mut self.random);
+        self.ease = Self::seconds(self.visits.ease, &mut self.random);
     }
 
     fn take(bag: &mut Vec<RestKind>) -> RestKind {

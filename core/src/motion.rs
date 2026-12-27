@@ -2,6 +2,7 @@ use std::f64::consts::TAU;
 
 use crate::camera::view_projection;
 use crate::grid;
+use crate::happenings::Happenings;
 use crate::palette_colors::{PaletteColors, depth_tints, linear_color, stack};
 use crate::picture::Picture;
 use crate::satellite_path::SatellitePath;
@@ -55,7 +56,13 @@ impl Motion {
     }
 
     /// Moves on by `dt` seconds, or by the longest step, and gives the frame's uniforms.
-    pub fn step(&mut self, picture: &Picture, dt: f64, frame: Frame) -> Uniforms {
+    pub fn step(
+        &mut self,
+        picture: &Picture,
+        happenings: Happenings,
+        dt: f64,
+        frame: Frame,
+    ) -> Uniforms {
         let dt = dt.clamp(0.0, Self::LONGEST_STEP);
         self.seconds += dt;
         self.frames += 1;
@@ -63,6 +70,7 @@ impl Motion {
         let mut u = Uniforms {
             view_projection: view_projection(picture, frame.width / frame.height),
             frame: [frame.width, frame.height, dt as f32, count],
+            happenings,
             ..Uniforms::default()
         };
         self.steer(&mut u, picture, frame.slices);

@@ -3,8 +3,10 @@ use std::f32::consts::PI;
 use crate::cycle::Cycle;
 use crate::drift::Drift;
 use crate::glance::Glance;
+use crate::happenings::Happenings;
+use crate::mood::Mood;
 use crate::picture::Picture;
-use crate::rest_sequence::RestSequence;
+use crate::rest_sequence::{RestSequence, Visits};
 use crate::seeded_random::SeededRandom;
 
 /// Decides the picture for each frame, forever. The flock goes from rest to rest while its
@@ -45,13 +47,17 @@ impl Wander {
     const FASTEST_ORBIT: f64 = 0.025 / std::f64::consts::TAU;
 
     pub fn new(seed: u32) -> Self {
+        Self::with_visits(seed, Visits::LIVELY)
+    }
+
+    pub fn with_visits(seed: u32, visits: Visits) -> Self {
         let mut random = SeededRandom::new(seed ^ 0x3C6E_F372);
         Self {
             breath: Cycle::new(f64::from(random.draw())),
             hue: Cycle::new(f64::from(random.draw())),
             azimuth: Cycle::new(f64::from(random.draw())),
             hue_way: if random.draw() < 0.5 { -1.0 } else { 1.0 },
-            rests: RestSequence::new(seed ^ 0x51EE_9001),
+            rests: RestSequence::new(seed ^ 0x51EE_9001, visits),
             hue_rate: Drift::new(seed ^ 0x1F83_D9AB, 211.0),
             hue_band: Drift::new(seed ^ 0x5BE0_CD19, 167.0),
             saturation: Drift::new(seed ^ 0xA54F_F53A, 241.0),
@@ -74,14 +80,19 @@ impl Wander {
     }
 
     /// `picture`, the last one stepped to, at a glance.
-    pub fn glance(&self, picture: &Picture) -> Glance {
-        Glance::new(picture, self.rests.kind(), self.rests.last_kind())
+    pub fn glance(&self, picture: &Picture, happenings: Happenings) -> Glance {
+        Glance::new(
+            picture,
+            happenings,
+            self.rests.kind(),
+            self.rests.last_kind(),
+        )
     }
 
     /// Moves on by `dt` seconds and returns what to draw.
-    pub fn step(&mut self, dt: f64) -> Picture {
+    pub fn step(&mut self, dt: f64, mood: Mood) -> Picture {
         let dt = dt.clamp(0.0, Self::LONGEST_STEP);
-        let rest = self.rests.step(dt);
+        let rest = self.rests.step(dt * mood.tempo());
         self.breath.advance(dt / Self::BREATH_SECONDS);
         let hue_rate = self.hue_rate.step(dt).exp2();
         self.hue
@@ -92,7 +103,7 @@ impl Wander {
 
         let breathing = (2.0 * PI * self.breath.fraction()).sin();
         // The resting flock moves at 0.28 of its pace, and 0.04 either way with the breath.
-        let pace = 0.28 + 0.04 * breathing;
+        let pace = (0.28 + 0.04 * breathing) * mood.pace();
         // The drift only gathers, and the breath takes no more than the room left: the open
         // rests are close to 1 already, and a clamp there would hold the breath still.
         let open = rest.spread - 0.03 * (1.0 - self.spread.step(dt) as f32);
@@ -109,7 +120,7 @@ impl Wander {
             wind_axis: [tilt_cos * yaw_cos, tilt_sin, tilt_cos * yaw_sin],
             layer_axis: [-tilt_sin * yaw_cos, tilt_cos, -tilt_sin * yaw_sin],
             haze_steer: rest.haze_steer,
-            noise: rest.noise,
+            noise: rest.noise * mood.pace(),
             slime: rest.slime,
             slime_seconds: rest.slime_seconds,
             cells: rest.cells,

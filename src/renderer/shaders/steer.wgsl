@@ -150,6 +150,8 @@ fn stepped(p: vec3f, v: vec3f, number: f32) -> vec4f {
     var flow: vec3f;
     var a: vec3f;
     var held = vec3f(0.0);
+    // How much faster than its usual top speed the particle may go, in top speeds.
+    var alarm = 0.0;
     if (satellite) {
         here = textureSampleLevel(satelliteGrid, wrappedSampler, at, 0.0);
         slope = textureSampleLevel(satelliteSlopes, wrappedSampler, at, 0.0);
@@ -162,13 +164,17 @@ fn stepped(p: vec3f, v: vec3f, number: f32) -> vec4f {
         slope = textureSampleLevel(slopes, gridSampler, at, 0.0);
         curl = textureSampleLevel(curls, gridSampler, at, 0.0).xyz;
         flow = textureSampleLevel(flows, gridSampler, at, 0.0).xyz;
-        a = textureSampleLevel(pulls, gridSampler, at, 0.0).xyz - (u.steer.w + u.wind.w) * v;
+        let pull = textureSampleLevel(pulls, gridSampler, at, 0.0);
+        alarm = pull.w;
+        a = pull.xyz - (u.steer.w + u.wind.w) * v;
         if (u.sheets.w > 0.0) { a += sheetPull(p); }
         // A spring past the wall, which starts inside the unit sphere and is soft, so the flock
         // thins out over a wide shell. It lies nearer on some sides than on others, or the open
         // flock would be a ball.
         let r = length(p);
-        let wall = 0.86 + 0.18 * slowWave(1.4 * p / max(r, 1e-4), u.sway.z, 5.0);
+        let wall = 0.86 + 0.18 * slowWave(1.4 * p / max(r, 1e-4), u.sway.z, 5.0)
+            // Room for the smaller flocks to draw apart.
+            + 0.4 * u.happenings.strengths.x;
         if (r > wall) { held = -6.3 * (r - wall) * p / r; }
     }
     let density = here.w;
@@ -180,14 +186,15 @@ fn stepped(p: vec3f, v: vec3f, number: f32) -> vec4f {
         // Toward the crowd where the flock is sparser than it settles at, away where denser.
         let crowding = (u.steer.y - density) / max(u.steer.y, density);
         a += select(u.steer.z, u.steer.x, crowding > 0.0) * crowding * slope.xyz / (density + 1.0);
-        a += filamentPull(p, v) + cellEscape(p, mean, slope.xyz, density, number);
+        a += filamentPull(p, v) / (1.0 + 2.0 * alarm)
+            + cellEscape(p, mean, slope.xyz, density, number);
     }
 
     let phase = fract(number * 1973.0) * 6.2831853;
     let quickness = 0.65 * sin(phase + u.phases.z)
         + 0.35 * sin(1.73 * phase + 37.0 * number + u.phases.w);
     let own = exp2(u.speed.w * quickness);
-    return vec4f(limited(v, a, held, u.speed.x * own, u.speed.y * own, number), density);
+    return vec4f(limited(v, a, held, u.speed.x * own * (1.0 + alarm), u.speed.y * own, number), density);
 }
 
 // `light` as nine bits a color and a five-bit exponent they share.

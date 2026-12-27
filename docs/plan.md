@@ -5,7 +5,7 @@ line with what was measured.
 
 ## What this is
 
-- The Flock screensaver's picture as a web page: no music, always changing, forever.
+- The Flock screensaver's picture as a web page: always changing, forever.
 - As fast as a browser can draw it, with a small help box that is open on arrival.
 
 ## Steps
@@ -24,3 +24,9 @@ line with what was measured.
       a phone.
       Done when: the automatic count settles, and frames stay smooth, on a slow laptop and a phone.
 - [ ] **4. Put it online.** Decide with the owner where `dist/` is served, and over https.
+- [x] **5. Moods.** A pad from calm to wild and from one flock to many, with six named modes on it.
+      Waves, splits and predators come and go by it, and the controls are a header that comes down
+      when the pointer nears the top.
+      Done when: each mode looks unlike the others within seconds of picking it.
+      **Result, 2026-12-26:** stills of the six differ at a glance. The rests last 35 to 70 seconds
+      instead of the screensaver's 2 to 5 minutes. The owner has not looked yet.

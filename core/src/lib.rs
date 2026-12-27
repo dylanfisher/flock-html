@@ -7,6 +7,8 @@ pub mod drift;
 pub mod exports;
 pub mod glance;
 pub mod grid;
+pub mod happenings;
+pub mod mood;
 pub mod motion;
 pub mod palette;
 pub mod palette_colors;

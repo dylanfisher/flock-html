@@ -142,8 +142,29 @@ Deno.test({
 
     await page.press(" ");
     await stats(/· still/);
-    await page.press("n");
+    await page.press(" ");
     await stats(/ fps/);
+
+    const pressed = () => page.run("document.querySelector('[aria-pressed=true]')?.textContent");
+    equal(await pressed(), "Roaming 3");
+    await page.press("5");
+    equal(await pressed(), "Hunted 5");
+    await until(
+      "a predator",
+      () => page.run("document.getElementById('happenings').textContent.includes('predators')"),
+    );
+
+    const isShown = () =>
+      page.run<boolean>(
+        "getComputedStyle(document.getElementById('controls')).visibility === 'visible'",
+      );
+    equal(await isShown(), false);
+    const move = (y: number) =>
+      page.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: 500, y });
+    await move(20);
+    await until("the header", isShown);
+    await move(500);
+    await until("the header to go", async () => !(await isShown()));
 
     await page.run(`{
       const menu = document.getElementById("particles");

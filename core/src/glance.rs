@@ -1,3 +1,4 @@
+use crate::happenings::Happenings;
 use crate::palette_colors::PaletteColors;
 use crate::picture::Picture;
 use crate::rest::RestKind;
@@ -19,12 +20,21 @@ pub struct Glance {
     pub wind: f32,
     pub streaks: f32,
     pub closeness: f32,
+    /// How strong each of these is now, 0 to 1.
+    pub split: f32,
+    pub wave: f32,
+    pub predator: f32,
     /// The palette's three colors as a screen takes them, the brightest channel of each at 1.
     pub colors: [[f32; 3]; 3],
 }
 
 impl Glance {
-    pub fn new(picture: &Picture, shape: RestKind, last_shape: RestKind) -> Self {
+    pub fn new(
+        picture: &Picture,
+        happenings: Happenings,
+        shape: RestKind,
+        last_shape: RestKind,
+    ) -> Self {
         let colors = |palette| {
             let of = PaletteColors::new(
                 palette,
@@ -40,6 +50,9 @@ impl Glance {
             };
             [of.first, second, of.third].map(shown)
         };
+        let [split, wave, ..] = happenings.strengths;
+        let predators = happenings.predators.map(|predator| predator[3]);
+        let predator = predators.into_iter().fold(0.0, f32::max);
         let (from, to) = (colors(picture.last_palette), colors(picture.palette));
         let wind = picture.wind_speed * picture.haze_steer;
         Self {
@@ -47,10 +60,13 @@ impl Glance {
             last_shape: last_shape as u8 as f32,
             share: picture.palette_share,
             spread: within(picture.spread, 0.15, 1.0),
-            speed: within(picture.top_speed, 0.09, 0.16),
+            speed: within(picture.top_speed, 0.05, 0.29),
             wind: within(wind, 0.03, 0.125),
             streaks: within(picture.tracers, 0.0, 1.0),
             closeness: 1.0 - within(picture.camera_distance, 1.5, 2.7),
+            split,
+            wave,
+            predator,
             colors: std::array::from_fn(|i| mixed(from[i], to[i], picture.palette_share)),
         }
     }

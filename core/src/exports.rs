@@ -3,6 +3,8 @@
 
 use crate::glance::Glance;
 use crate::grid;
+use crate::happenings::{MOST_GROUPS, MOST_PREDATORS};
+use crate::mood::Mood;
 use crate::motion::SLICE;
 use crate::run::{Request, Run};
 use crate::start::{Clump, MOST_CLUMPS};
@@ -51,6 +53,13 @@ pub unsafe extern "C" fn is_still(run: *const Run) -> bool {
 /// # Safety
 /// As for `form`.
 #[unsafe(no_mangle)]
+pub unsafe extern "C" fn set_mood(run: *mut Run, energy: f32, division: f32) {
+    unsafe { &mut *run }.set_mood(Mood { energy, division });
+}
+
+/// # Safety
+/// As for `form`.
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn skip(run: *mut Run) {
     unsafe { &mut *run }.skip();
 }
@@ -94,6 +103,16 @@ pub extern "C" fn clumps_bytes() -> usize {
 #[unsafe(no_mangle)]
 pub extern "C" fn most_clumps() -> usize {
     MOST_CLUMPS
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn most_groups() -> usize {
+    MOST_GROUPS
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn most_predators() -> usize {
+    MOST_PREDATORS
 }
 
 #[unsafe(no_mangle)]
