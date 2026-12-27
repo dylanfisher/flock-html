@@ -9,6 +9,7 @@ pub struct RestSequence {
     /// each once a shuffle keeps any kind from being gone longer than eight visits.
     bag: Vec<RestKind>,
     kind: RestKind,
+    last_kind: RestKind,
     from: Rest,
     to: Rest,
     length: f64,
@@ -37,6 +38,7 @@ impl RestSequence {
             random,
             bag,
             kind,
+            last_kind: kind,
             from: to,
             to,
             length,
@@ -48,6 +50,11 @@ impl RestSequence {
 
     pub fn kind(&self) -> RestKind {
         self.kind
+    }
+
+    /// The kind it is easing from, or came from.
+    pub fn last_kind(&self) -> RestKind {
+        self.last_kind
     }
 
     pub fn length(&self) -> f64 {
@@ -81,6 +88,7 @@ impl RestSequence {
         if self.bag.is_empty() {
             self.bag = Self::shuffled(Some(self.kind), &mut self.random);
         }
+        self.last_kind = self.kind;
         self.kind = Self::take(&mut self.bag);
         self.from = self.to;
         self.to = Rest::new(self.kind, Some(self.from.palette), &mut self.random);

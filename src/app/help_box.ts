@@ -1,3 +1,4 @@
+import type { Bars, Glance } from "../core/core.ts";
 import type { Settings } from "./settings.ts";
 import type { Stats } from "./stage.ts";
 
@@ -9,13 +10,16 @@ const IDLE_AFTER = 2500;
 /** The counts the viewer can pick, in slices. */
 const COUNTS = [1, 2, 4, 8, 16];
 
+/** The bars in the box, from the top. */
+const BARS: (keyof Bars)[] = ["spread", "speed", "wind", "streaks", "closeness"];
+
 /** What the box and its keys do. */
 export interface HelpActions {
   togglePause(): void;
   skip(): void;
   change(settings: Settings): void;
   /** What to show in the box, or undefined until the flock is up. */
-  state(): { stats: Stats; isPaused: boolean } | undefined;
+  state(): { stats: Stats; glance: Glance; isPaused: boolean } | undefined;
 }
 
 /** The box of help and settings, and the keys, which work with it open or closed. */
@@ -27,6 +31,9 @@ export class HelpBox {
   readonly #pause = element("pause", HTMLButtonElement);
   readonly #particles = element("particles", HTMLSelectElement);
   readonly #savesPower = element("saves-power", HTMLInputElement);
+  readonly #shape = element("shape", HTMLElement);
+  readonly #colors = element("colors", HTMLElement);
+  readonly #bars = new Map<keyof Bars, HTMLElement>();
   #idle = 0;
 
   constructor(actions: HelpActions, settings: Settings, sliceLength: number) {
@@ -37,6 +44,7 @@ export class HelpBox {
     this.#particles.value = String(settings.slices);
     this.#savesPower.checked = settings.savesPower;
 
+    for (const name of BARS) this.#addBar(name);
     const fullscreen = element("fullscreen", HTMLButtonElement);
     fullscreen.hidden = !document.fullscreenEnabled;
     this.#onClick(this.#pause, () => this.#togglePause());
@@ -51,6 +59,19 @@ export class HelpBox {
     addEventListener("pointermove", () => this.#stirred());
     addEventListener("pointerdown", () => this.#stirred());
     setInterval(() => this.#show(), STATS_EVERY);
+  }
+
+  #addBar(name: keyof Bars): void {
+    const label = document.createElement("span");
+    label.textContent = name;
+    const bar = document.createElement("span");
+    bar.className = "bar";
+    bar.role = "meter";
+    bar.ariaLabel = name;
+    bar.ariaValueMin = "0";
+    bar.ariaValueMax = "100";
+    this.#bars.set(name, bar);
+    element("bars", HTMLElement).append(label, bar);
   }
 
   #onClick(button: HTMLButtonElement, act: () => void): void {
@@ -112,7 +133,8 @@ export class HelpBox {
   #show(): void {
     const state = this.#actions.state();
     if (this.#box.hidden || !state) return;
-    const { stats: { particles, framesPerSecond, gpuTime }, isPaused } = state;
+    const { stats: { particles, framesPerSecond, gpuTime }, glance, isPaused } = state;
+    this.#showGlance(glance);
     this.#pause.querySelector("span")!.textContent = isPaused ? "Resume" : "Pause";
     const parts = [
       `${countText(particles)} particles`,
@@ -120,6 +142,19 @@ export class HelpBox {
     ];
     if (gpuTime !== undefined) parts.push(`${gpuTime.toFixed(1)} ms GPU`);
     this.#stats.textContent = parts.join(" · ");
+  }
+
+  #showGlance({ shape, from, bars, colors }: Glance): void {
+    this.#shape.textContent = from ? `${from} → ${shape}` : shape;
+    const stops = colors.map((rgb) =>
+      `color(display-p3 ${rgb.map((x) => x.toFixed(3)).join(" ")})`
+    );
+    this.#colors.style.background = `linear-gradient(to right, ${stops.join(", ")})`;
+    for (const [name, bar] of this.#bars) {
+      const percent = Math.round(bars[name] * 100);
+      bar.style.setProperty("--at", `${percent}%`);
+      bar.ariaValueNow = String(percent);
+    }
   }
 }
 

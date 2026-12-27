@@ -15,6 +15,8 @@ interface Exports {
   skip(run: number): void;
   uniforms(run: number): number;
   clumps(run: number): number;
+  glance(run: number): number;
+  glance_bytes(): number;
   uniforms_bytes(): number;
   clumps_bytes(): number;
   most_clumps(): number;
@@ -47,6 +49,30 @@ export interface FrameRequest {
   width: number;
   height: number;
   slices: number;
+}
+
+/** The resting shapes, in the order of `RestKind` in `core/src/rest.rs`. */
+const SHAPES = ["Haze", "Sheets", "Veins", "Loose sphere", "Clumps"] as const;
+
+export type Shape = typeof SHAPES[number];
+
+/** The parts of the picture that wander, each from 0 to 1 over its own range. */
+export interface Bars {
+  spread: number;
+  speed: number;
+  wind: number;
+  streaks: number;
+  closeness: number;
+}
+
+/** What the flock is doing, for a person to read. */
+export interface Glance {
+  shape: Shape;
+  /** The shape it is easing from, while it does. */
+  from: Shape | undefined;
+  bars: Bars;
+  /** The palette, each color as red, green and blue from 0 to 1 in Display P3. */
+  colors: number[][];
 }
 
 /** Bytes in the core's memory. They are good until the next call into the core. */
@@ -85,6 +111,9 @@ export class Core {
   }
 }
 
+/** The fields of `Glance` in `core/src/glance.rs`, in order. */
+type Glanced = [number, number, number, number, number, number, number, number, ...number[]];
+
 /** One run of the flock. Each step leaves what the shaders read in `uniforms`. */
 export class Run {
   readonly #core: Exports;
@@ -114,6 +143,24 @@ export class Run {
   /** Eases to the next resting shape without waiting for this visit to end. */
   skip(): void {
     this.#core.skip(this.#run);
+  }
+
+  get glance(): Glance {
+    const { buffer, byteOffset, byteLength } = this.#bytes(
+      this.#core.glance(this.#run),
+      this.#core.glance_bytes(),
+    );
+    const [shape, last, share, spread, speed, wind, streaks, closeness, ...rgb] = new Float32Array(
+      buffer,
+      byteOffset,
+      byteLength / 4,
+    ) as Iterable<number> as Glanced;
+    return {
+      shape: SHAPES[shape]!,
+      from: share < 1 && last !== shape ? SHAPES[last] : undefined,
+      bars: { spread, speed, wind, streaks, closeness },
+      colors: [rgb.slice(0, 3), rgb.slice(3, 6), rgb.slice(6, 9)],
+    };
   }
 
   get uniforms(): CoreBytes {

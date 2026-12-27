@@ -1,3 +1,4 @@
+use crate::glance::Glance;
 use crate::motion::{Frame, Motion};
 use crate::picture::Picture;
 use crate::settle::Settle;
@@ -27,6 +28,7 @@ pub struct Run {
     opening: Picture,
     shown_seconds: f64,
     pub uniforms: Uniforms,
+    pub glance: Glance,
     pub clumps: [Clump; MOST_CLUMPS],
 }
 
@@ -43,6 +45,7 @@ impl Run {
         let mut motion = Motion::new(flock_seed);
         // Holds the satellites, which the particles are seeded around.
         let uniforms = motion.step(&opening, 0.0, Self::unseen(1));
+        let glance = wander.glance(&opening);
         Self {
             wander,
             motion,
@@ -50,6 +53,7 @@ impl Run {
             opening,
             shown_seconds: 0.0,
             uniforms,
+            glance,
             clumps: clumps(flock_seed),
         }
     }
@@ -74,6 +78,7 @@ impl Run {
             fade_in: fade * fade * (3.0 - 2.0 * fade),
         };
         let picture = self.wander.step(dt);
+        self.glance = self.wander.glance(&picture);
         self.uniforms = self.motion.step(&picture, dt, frame);
     }
 

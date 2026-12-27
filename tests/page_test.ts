@@ -133,6 +133,8 @@ Deno.test({
 
     await stats(/ particles · [1-9]\d* fps/);
     equal(await isHidden(), false);
+    await until("the shape's name", () => page.run("document.getElementById('shape').textContent"));
+    equal(await page.run("document.querySelectorAll('#bars [aria-valuenow]').length"), 5);
     await page.press("?");
     equal(await isHidden(), true);
     await page.press("?");

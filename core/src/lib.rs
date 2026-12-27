@@ -5,6 +5,7 @@ pub mod camera;
 pub mod cycle;
 pub mod drift;
 pub mod exports;
+pub mod glance;
 pub mod grid;
 pub mod motion;
 pub mod palette;

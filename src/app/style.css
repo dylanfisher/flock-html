@@ -141,6 +141,50 @@ kbd {
   font-size: 12px;
 }
 
+/* What the flock is doing. It only shows, so nothing here looks like a control. */
+#now {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--edge);
+}
+
+#now p {
+  display: flex;
+  justify-content: space-between;
+  margin: 0 0 8px;
+  color: var(--dim);
+}
+
+#shape {
+  color: var(--text);
+  font-weight: 500;
+}
+
+#colors {
+  height: 6px;
+  margin-bottom: 10px;
+  border-radius: 3px;
+}
+
+#bars {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 4px 12px;
+  color: var(--dim);
+  font-size: 12px;
+}
+
+#bars span:first-letter {
+  text-transform: uppercase;
+}
+
+.bar {
+  height: 3px;
+  border-radius: 2px;
+  background: linear-gradient(var(--text) 0 0) left / var(--at, 0%) 100% no-repeat var(--raised);
+}
+
 #stats,
 .hint {
   margin: 12px 0 0;

@@ -1,6 +1,7 @@
 //! What the page calls, through `src/core/core.ts`. Numbers cross as plain values; the uniforms
 //! and the clumps are read straight out of this module's memory, so nothing is copied twice.
 
+use crate::glance::Glance;
 use crate::grid;
 use crate::motion::SLICE;
 use crate::run::{Request, Run};
@@ -66,6 +67,18 @@ pub unsafe extern "C" fn uniforms(run: *const Run) -> *const Uniforms {
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn clumps(run: *const Run) -> *const Clump {
     unsafe { (&raw const (*run).clumps).cast() }
+}
+
+/// # Safety
+/// As for `form`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn glance(run: *const Run) -> *const Glance {
+    unsafe { &raw const (*run).glance }
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn glance_bytes() -> usize {
+    size_of::<Glance>()
 }
 
 #[unsafe(no_mangle)]

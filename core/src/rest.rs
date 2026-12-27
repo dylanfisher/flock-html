@@ -2,7 +2,7 @@ use crate::palette::Palette;
 use crate::seeded_random::SeededRandom;
 use crate::vector::mix;
 
-/// The five ways the flock rests.
+/// The five ways the flock rests. `SHAPES` in `src/core/core.ts` names them in this order.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum RestKind {
     Haze,

@@ -1,4 +1,4 @@
-import type { Core, Run } from "../core/core.ts";
+import type { Core, Glance, Run } from "../core/core.ts";
 import { Budget, type Load, MOST_SLICES, openingSlices } from "../renderer/budget.ts";
 import { Flock } from "../renderer/flock.ts";
 import { GpuTimer } from "../renderer/gpu_timer.ts";
@@ -141,6 +141,10 @@ export class Stage {
       framesPerSecond: this.#isStill ? 0 : 1000 / this.#interval,
       gpuTime: this.#gpuTime,
     };
+  }
+
+  get glance(): Glance {
+    return this.#run.glance;
   }
 
   get isPaused(): boolean {

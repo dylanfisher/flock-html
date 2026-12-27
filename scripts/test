@@ -11,7 +11,7 @@ source scripts/toolchain
 # A suite that hangs is stopped and named.
 limit=./scripts/watchdog
 core() { "$limit" 90 cargo test --quiet --release; }
-renderer() { "$limit" 60 deno test --quiet --allow-read=dist tests/budget_test.ts tests/settings_test.ts tests/flock_test.ts; }
+renderer() { "$limit" 60 deno test --quiet --allow-read=dist tests/core_test.ts tests/budget_test.ts tests/settings_test.ts tests/flock_test.ts; }
 page() { "$limit" 45 deno test --quiet --allow-all tests/page_test.ts; }
 
 case "${1:-}" in

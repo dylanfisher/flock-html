@@ -29,7 +29,7 @@ async function main(): Promise<void> {
         saveSettings(settings);
         stage?.apply(settings);
       },
-      state: () => stage && { stats: stage.stats, isPaused: stage.isPaused },
+      state: () => stage && { stats: stage.stats, glance: stage.glance, isPaused: stage.isPaused },
     },
     settings,
     core.constants.sliceLength,

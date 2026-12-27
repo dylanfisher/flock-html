@@ -6,6 +6,9 @@ import { createPipelines, type Pipelines } from "../src/renderer/pipelines.ts";
 /** The format the page's canvas is drawn in, but for the order of its channels. */
 const FORMAT: GPUTextureFormat = "rgba8unorm-srgb";
 
+/** A seed that opens in each of the five resting shapes. */
+export const SEEDS = { Haze: 2, Sheets: 3, Veins: 1, "Loose sphere": 7, Clumps: 9 };
+
 export interface Gpu {
   device: GPUDevice;
   core: Core;

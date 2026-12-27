@@ -2,6 +2,7 @@ use std::f32::consts::PI;
 
 use crate::cycle::Cycle;
 use crate::drift::Drift;
+use crate::glance::Glance;
 use crate::picture::Picture;
 use crate::rest_sequence::RestSequence;
 use crate::seeded_random::SeededRandom;
@@ -70,6 +71,11 @@ impl Wander {
     /// Eases to the next rest without waiting for the visit to end.
     pub fn skip(&mut self) {
         self.rests.skip();
+    }
+
+    /// `picture`, the last one stepped to, at a glance.
+    pub fn glance(&self, picture: &Picture) -> Glance {
+        Glance::new(picture, self.rests.kind(), self.rests.last_kind())
     }
 
     /// Moves on by `dt` seconds and returns what to draw.

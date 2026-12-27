@@ -1,5 +1,5 @@
 import { check, equal } from "./check.ts";
-import { OffscreenFlock, openGpu } from "./offscreen.ts";
+import { OffscreenFlock, openGpu, SEEDS } from "./offscreen.ts";
 
 const gpu = await openGpu();
 const problems: string[] = [];
@@ -53,9 +53,6 @@ gpuTest("a seed and its steps repeat the flock", async () => {
   check(first.join() === (await run(again!)).join(), "the same seed gave another flock");
   check(first.join() !== (await run(other!)).join(), "another seed gave the same flock");
 });
-
-// A seed that opens in each of the five resting shapes.
-const SEEDS = { haze: 2, sheets: 3, veins: 1, "a loose sphere": 7, clumps: 9 };
 
 gpuTest("a minute of any shape loses no particle", async () => {
   // All at once: the GPU takes turns, and no run waits for another to be read back.
