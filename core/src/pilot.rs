@@ -15,6 +15,12 @@ pub struct Keys {
     pub is_boosted: bool,
 }
 
+impl Keys {
+    pub fn is_moving(self) -> bool {
+        self.forward != 0.0 || self.right != 0.0 || self.up != 0.0
+    }
+}
+
 /// Where the camera is against the focal point, as `Picture` has it.
 #[derive(Clone, Copy, Debug, Default)]
 struct Orbit {
@@ -29,6 +35,8 @@ struct Orbit {
 #[derive(Clone, Default)]
 pub struct Pilot {
     is_flying: bool,
+    /// Whether it has seen where the picture's own camera is, which it starts from.
+    is_placed: bool,
     /// How much of the camera is the viewer's, 0 to 1.
     share: f32,
     orbit: Orbit,
@@ -42,6 +50,13 @@ pub struct Pilot {
     /// What holding the boost has built up, 0 to 1.
     pub momentum: f32,
     focus: Vec3,
+    /// How far there still is to zoom, as the logarithm of how many times as far off.
+    zoom: f32,
+    /// Where the camera was seen last, and how firmly the focal point is held in mid-frame.
+    seen: Orbit,
+    steady: f32,
+    /// Seconds the camera takes to go back to its own way.
+    return_seconds: f32,
 }
 
 impl Pilot {
@@ -51,15 +66,39 @@ impl Pilot {
     const SPEED: f32 = 0.6;
     const BOOST: f32 = 6.0;
     const BOOST_SECONDS: f32 = 5.0;
-    /// How long the camera takes to go back to its own way.
-    const RETURN_SECONDS: f32 = 3.0;
+    /// How near a zoom goes.
+    const NEAREST: f32 = 0.25;
     /// How quickly the view turns round, as the rate of a spring that doesn't overshoot.
     const TURN_RATE: f32 = 3.6;
     const LONGEST_STEP: f32 = 0.1;
 
-    pub fn fly(&mut self, is_flying: bool) {
-        self.is_flying = is_flying;
-        self.way = 0.0;
+    /// Hands the camera to the viewer, from wherever it is on its way.
+    pub fn take(&mut self) {
+        if !self.is_flying && self.share > 0.0 {
+            let share = self.eased();
+            self.orbit = self.seen;
+            self.turn *= share;
+            self.focus = scaled(self.focus, share);
+            self.speed = [0.0; 3];
+        }
+        self.is_flying = true;
+        (self.way, self.zoom) = (0.0, 0.0);
+    }
+
+    /// Has the camera go back to its own way in `seconds`, starting and ending gently.
+    pub fn leave(&mut self, seconds: f32) {
+        self.is_flying = false;
+        self.return_seconds = seconds;
+        (self.way, self.zoom) = (0.0, 0.0);
+    }
+
+    /// Goes `amount` further off, or nearer below 0, as the logarithm of how many times.
+    pub fn zoom(&mut self, amount: f32) {
+        self.zoom = (self.zoom + amount).clamp(-2.0, 2.0);
+    }
+
+    fn eased(&self) -> f32 {
+        self.share * self.share * (3.0 - 2.0 * self.share)
     }
 
     pub fn is_flying(&self) -> bool {
@@ -79,10 +118,14 @@ impl Pilot {
             elevation: picture.camera_elevation,
             distance: picture.camera_distance,
         };
+        if !self.is_placed {
+            (self.orbit, self.is_placed) = (own, true);
+        }
         if self.is_idle() {
             // Ready to take over from where the camera is.
             *self = Self {
                 orbit: own,
+                is_placed: true,
                 ..Self::default()
             };
             return;
@@ -92,7 +135,7 @@ impl Pilot {
         self.share = if self.is_flying {
             1.0
         } else {
-            (self.share - dt / Self::RETURN_SECONDS).max(0.0)
+            (self.share - dt / self.return_seconds).max(0.0)
         };
         self.travel(
             dt,
@@ -105,7 +148,7 @@ impl Pilot {
         let follow = 1.0 - (-dt / 0.9).exp();
         self.focus = std::array::from_fn(|i| mix(self.focus[i], focus[i], follow));
 
-        let share = self.share * self.share * (3.0 - 2.0 * self.share);
+        let share = self.eased();
         let across = (self.orbit.azimuth - own.azimuth + PI).rem_euclid(TAU) - PI;
         picture.camera_azimuth = own.azimuth + share * across;
         picture.camera_elevation = mix(own.elevation, self.orbit.elevation, share);
@@ -113,13 +156,22 @@ impl Pilot {
         picture.camera_turn = share * self.turn;
         picture.camera_focus = scaled(self.focus, share);
         // The picture's own middle drifts about the frame. The viewer's stays put.
-        picture.center_across *= 1.0 - share;
-        picture.center_up *= 1.0 - share;
+        self.steady = if self.is_flying {
+            mix(self.steady, 1.0, 1.0 - (-dt / 0.6).exp())
+        } else {
+            self.steady.min(share)
+        };
+        picture.center_across *= 1.0 - self.steady;
+        picture.center_up *= 1.0 - self.steady;
+        self.seen = Orbit {
+            azimuth: picture.camera_azimuth,
+            elevation: picture.camera_elevation,
+            distance: picture.camera_distance,
+        };
     }
 
     fn travel(&mut self, dt: f32, keys: Keys) {
-        let is_moving = keys.forward != 0.0 || keys.right != 0.0 || keys.up != 0.0;
-        let gain = if keys.is_boosted && is_moving {
+        let gain = if keys.is_boosted && keys.is_moving() {
             dt / Self::BOOST_SECONDS
         } else {
             -dt / 1.5
@@ -151,7 +203,15 @@ impl Pilot {
             *speed += (wanted - *speed) * (1.0 - (-dt / seconds).exp());
         }
 
+        let zoomed = self.zoom * (1.0 - (-dt / 0.1).exp());
+        self.zoom -= zoomed;
         let orbit = &mut self.orbit;
+        let far = orbit.distance * zoomed.exp();
+        // No nearer or further than it goes, unless it was flown there.
+        orbit.distance = far.clamp(
+            Self::NEAREST.min(orbit.distance),
+            Self::FARTHEST.max(orbit.distance),
+        );
         orbit.azimuth = (orbit.azimuth + self.speed[1] * dt) % TAU;
         orbit.elevation += self.speed[2] * dt;
         if orbit.elevation.abs() > Self::STEEPEST {

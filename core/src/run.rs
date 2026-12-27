@@ -58,6 +58,12 @@ pub struct Run {
     split: Part,
     /// Whether the camera belongs to one of the smaller flocks and not to the middle.
     follows: bool,
+    /// Whether the viewer moved the camera and it hasn't gone back yet, and whether it is to stay
+    /// until the viewer hands it back.
+    is_moved: bool,
+    stays: bool,
+    /// Seconds since the viewer last did anything to the flock or the camera.
+    rested: f32,
     motion: Motion,
     settle: Settle,
     opening: Picture,
@@ -70,6 +76,11 @@ pub struct Run {
 }
 
 impl Run {
+    /// How long the viewer rests before the camera goes its own way again, and how long that takes.
+    const REST_SECONDS: f32 = 5.0;
+    const RESUME_SECONDS: f32 = 12.0;
+    /// How long it takes when the viewer hands it back.
+    const RETURN_SECONDS: f32 = 3.0;
     /// How long the flock takes to come up from black.
     pub const FADE_SECONDS: f64 = 2.0;
     /// The most of a slow frame that counts toward the fade.
@@ -107,6 +118,9 @@ impl Run {
             aspect: 16.0 / 9.0,
             split: Part::Split,
             follows: false,
+            is_moved: false,
+            stays: false,
+            rested: 0.0,
             motion,
             settle: Settle::new(),
             opening,
@@ -177,8 +191,10 @@ impl Run {
         happenings.ripples = self.play.ripples();
         happenings.wash = self.play.wash();
         self.glance = self.wander.glance(&picture, happenings);
-        let is_touched = self.hands.is_touching();
-        self.roam.step(dt, self.mood, is_touched, &mut picture);
+        // It slows under a finger, so what is touched stays there.
+        let held = if self.hands.is_touching() { 0.15 } else { 1.0 };
+        let freedom = self.release(request.dt as f32).min(held);
+        self.roam.step(dt, self.mood, freedom, &mut picture);
         // By the page's time and not the flock's, so a viewer can fly round a paused flock.
         self.fly_on(request.dt, happenings, &mut picture);
         (self.glance.level, self.glance.kick) = (direction.heard.level, kick);
@@ -238,16 +254,56 @@ impl Run {
         let focus = if self.follows { [x, y, z] } else { [0.0; 3] };
         self.pilot.step(dt, self.keys, focus, picture);
         self.glance.momentum = self.pilot.momentum;
+        self.glance.is_flown = if self.pilot.is_flying() { 1.0 } else { 0.0 };
         self.hands.turn(picture);
         self.shown = *picture;
     }
 
     /// Hands the camera to the viewer, or takes it back.
     pub fn fly(&mut self, is_flying: bool) {
-        self.pilot.fly(is_flying);
-        self.hands.keep_view(is_flying);
+        if is_flying {
+            self.pilot.take();
+        } else {
+            self.pilot.leave(Self::RETURN_SECONDS);
+        }
+        (self.stays, self.is_moved) = (is_flying, false);
         self.keys = Keys::default();
         self.follows = false;
+    }
+
+    /// Notes that the viewer moves the camera, which then goes back by itself after a while.
+    fn take_camera(&mut self) {
+        if !self.pilot.is_flying() {
+            self.pilot.take();
+            self.follows = false;
+        }
+        (self.is_moved, self.rested) = (true, 0.0);
+    }
+
+    /// Goes further off, or nearer below 0, as `Pilot::zoom`.
+    pub fn zoom(&mut self, amount: f32) {
+        self.take_camera();
+        self.pilot.zoom(amount);
+    }
+
+    /// Moves on by `dt` seconds and gives how freely the camera goes its own way, 0 to 1. Once the
+    /// viewer has rested, it picks up again very slowly.
+    fn release(&mut self, dt: f32) -> f32 {
+        let is_busy = self.hands.is_touching() || self.keys.is_moving();
+        self.rested = if is_busy { 0.0 } else { self.rested + dt };
+        self.is_moved |= self.hands.is_looking();
+        let since = self.rested - Self::REST_SECONDS;
+        let release = match (self.stays, self.is_moved) {
+            (true, _) => 0.0,
+            (_, true) => (since / Self::RESUME_SECONDS).clamp(0.0, 1.0),
+            _ => 1.0,
+        };
+        if release > 0.0 && self.pilot.is_flying() {
+            self.pilot.leave(Self::RESUME_SECONDS);
+        }
+        self.is_moved &= release < 1.0;
+        self.hands.release(release);
+        release
     }
 
     /// Has the automatic camera roam about, or only drift.
@@ -257,12 +313,16 @@ impl Run {
 
     /// What the viewer holds down from now on.
     pub fn hold(&mut self, keys: Keys) {
+        if keys.is_moving() {
+            self.take_camera();
+        }
         self.keys = keys;
     }
 
     /// Strikes a part, or lets it go.
     pub fn play(&mut self, part: Part, is_down: bool) {
         self.play.press(part, is_down);
+        self.rested = 0.0;
         if !is_down {
             return;
         }
@@ -279,6 +339,10 @@ impl Run {
             }
             Part::Hunt => self.troubles.hunt(!self.troubles.is_hunted()),
             Part::Follow => {
+                if !self.pilot.is_flying() {
+                    self.pilot.take();
+                }
+                self.stays = true;
                 self.follows = !self.follows;
                 if self.follows && !self.troubles.is_split() {
                     self.split = Part::Split;

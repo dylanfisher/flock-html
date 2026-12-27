@@ -73,3 +73,7 @@ line with what was measured.
       Done when: the owner sees it on such a screen in Chrome and Safari.
       **Result so far, 2026-12-27:** offscreen frames pass white and stay under the peak, and Chrome
       takes the canvas's setting.
+- [ ] **12. The mouse.** It plays the flock as a finger does, its right button squeezes, and scrolling zooms.
+      Five seconds after the viewer last did anything, a moved camera goes its own way again, slowly.
+      Done when: the owner likes how a click, a drag and the way back feel.
+      **Result so far, 2026-12-27:** all work in the tests, and stills show a click's flash and dent.

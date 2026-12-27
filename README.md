@@ -21,6 +21,11 @@ and music to react to, from the computer, a microphone or a song.
 | `Space` | Slows the flock to a stop, or sets it off again |
 | `Enter` | Full screen |
 
+The mouse plays it too: a click strikes the flock there and two make a new shape, a drag pushes it, a
+flick flings it, and a hold gathers it. The right button squeezes the whole flock, which bursts when it
+is let go. Scrolling zooms. Once the camera has been moved and the viewer rests for five seconds, it slowly
+goes its own way again, unless Auto camera is off.
+
 On a phone, or in a narrow window, the controls are a sheet that a button at the bottom brings up. The
 camera roams round the flock there, unless Auto camera is off or the device asks for less motion.
 

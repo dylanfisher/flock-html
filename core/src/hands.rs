@@ -50,6 +50,8 @@ struct Finger {
     /// Whether it came down, or was lifted, since the last frame.
     is_new: bool,
     is_lifted: bool,
+    /// Whether it came down again within one frame, so the first tap was never stepped.
+    is_again: bool,
     /// Seconds since it came down, and how far it has gone in half screen heights.
     age: f32,
     travel: f32,
@@ -58,6 +60,7 @@ struct Finger {
     pull: f32,
     light: f32,
     is_flung: bool,
+    is_struck: bool,
 }
 
 /// Two fingers, against how they were when the second came down.
@@ -83,8 +86,8 @@ pub struct Hands {
     is_looking: bool,
     /// How far the camera was turned round and over.
     orbit: [f32; 2],
-    /// Whether the camera stays as it was turned.
-    keeps_view: bool,
+    /// How freely the camera goes back from there, 0 to 1.
+    release: f32,
     wanted_lean: [f32; 2],
     lean: [f32; 2],
     /// Seconds since the last tap.
@@ -98,6 +101,8 @@ fn length(a: Vec3) -> f32 {
 impl Finger {
     const TAP_SECONDS: f32 = 0.3;
     const TAP_TRAVEL: f32 = 0.05;
+    /// How hard a tap knocks the flock away.
+    const STRIKE: f32 = -5.0;
     /// The least speed of a fling, and the most, in units a second.
     const FLING: f32 = 0.9;
     const FASTEST: f32 = 5.0;
@@ -137,14 +142,24 @@ impl Finger {
             } else {
                 self.velocity = [0.0; 3];
                 // What was gathered springs open, the wider the longer it was held.
-                self.pull = if is_tap { -1.6 } else { -1.6 * self.pull };
+                self.pull = if is_tap {
+                    Self::STRIKE
+                } else {
+                    -1.6 * self.pull
+                };
+                self.is_struck = is_tap;
             }
             self.light = 1.0;
         }
         let place = added(self.place, scaled(self.velocity, dt));
         self.place = scaled(place, (Self::FARTHEST / length(place).max(1e-3)).min(1.0));
         self.velocity = scaled(self.velocity, (-dt / 0.45).exp());
-        let fade = (-dt / if self.is_flung { 0.5 } else { 0.12 }).exp();
+        let seconds = match (self.is_flung, self.is_struck) {
+            (true, _) => 0.5,
+            (_, true) => 0.2,
+            _ => 0.12,
+        };
+        let fade = (-dt / seconds).exp();
         self.pull *= fade;
         self.light *= fade;
         if self.light < 1e-3 {
@@ -168,6 +183,7 @@ impl Hands {
             *finger = Finger {
                 light: finger.light,
                 is_new: true,
+                is_again: finger.is_lifted,
                 ..Finger::default()
             };
         } else if finger.is_down {
@@ -183,9 +199,14 @@ impl Hands {
         self.wanted_lean = lean.map(|x| x.clamp(-1.0, 1.0));
     }
 
-    /// Leaves the camera where it is turned to, or has it go back to its own way.
-    pub fn keep_view(&mut self, keeps_view: bool) {
-        self.keeps_view = keeps_view;
+    /// Leaves the camera where it is turned to at 0, and has it go back to its own way up to 1.
+    pub fn release(&mut self, release: f32) {
+        self.release = release;
+    }
+
+    /// Whether fingers turn the camera.
+    pub fn is_looking(&self) -> bool {
+        self.is_looking
     }
 
     pub fn is_touching(&self) -> bool {
@@ -209,7 +230,8 @@ impl Hands {
                 (finger.velocity, finger.pull, finger.light) = ([0.0; 3], 0.0, 0.0);
             } else if is_tap {
                 *tap = Some(finger.place);
-                asked.wants_new_shape |= self.since_tap < Self::DOUBLE_TAP_SECONDS;
+                asked.wants_new_shape |=
+                    finger.is_again || self.since_tap < Self::DOUBLE_TAP_SECONDS;
                 self.since_tap = 0.0;
             }
         }
@@ -250,10 +272,8 @@ impl Hands {
         let down = self.fingers.iter().filter(|x| x.is_down).count();
         self.is_looking = down >= LOOKING || (self.is_looking && down > 0);
         if down < LOOKING {
-            if !self.keeps_view {
-                for turned in &mut self.orbit {
-                    *turned *= (-dt / Self::RETURN_SECONDS).exp();
-                }
+            for turned in &mut self.orbit {
+                *turned *= (-dt * self.release / Self::RETURN_SECONDS).exp();
             }
             return;
         }

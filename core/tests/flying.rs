@@ -1,6 +1,7 @@
 use flock_core::mood::Mood;
 use flock_core::picture::Picture;
 use flock_core::pilot::{Keys, Pilot, eye, heading, view};
+use flock_core::play::Part;
 use flock_core::run::{Request, Run};
 use flock_core::vector::{Vec3, added, dot, scaled};
 use flock_core::wander::Wander;
@@ -28,7 +29,7 @@ fn fly(pilot: &mut Pilot, wander: &mut Wander, keys: Keys, seconds: f64) -> Vec<
 fn started() -> (Pilot, Wander) {
     let (mut pilot, mut wander) = (Pilot::default(), Wander::new(4));
     fly(&mut pilot, &mut wander, Keys::default(), 1.0);
-    pilot.fly(true);
+    pilot.take();
     (pilot, wander)
 }
 
@@ -102,7 +103,7 @@ fn neither_the_camera_nor_the_view_ever_jumps() {
     ] {
         flight.extend(fly(&mut pilot, &mut wander, keys, 5.0));
     }
-    pilot.fly(false);
+    pilot.leave(3.0);
     flight.extend(fly(&mut pilot, &mut wander, Keys::default(), 5.0));
     for pair in flight.windows(2) {
         let moved = gap(eye(&pair[0]), eye(&pair[1]));
@@ -157,4 +158,87 @@ fn a_viewer_can_fly_round_a_paused_flock() {
     run.fly(false);
     step(&mut run, 4.0, false);
     assert!(run.is_still());
+}
+
+/// Steps a run and gives how far the camera moved in the quickest of the frames.
+fn quickest(run: &mut Run, seconds: f64) -> f32 {
+    let eye = |run: &Run| {
+        let [x, y, z, _] = run.uniforms.happenings.handled.eye;
+        [x, y, z]
+    };
+    let mut last = eye(run);
+    let mut most: f32 = 0.0;
+    for _ in 0..(seconds / DT) as usize {
+        run.step(Request {
+            dt: DT,
+            moves: true,
+            width: 1600.0,
+            height: 900.0,
+            slices: 1,
+        });
+        most = most.max(gap(eye(run), last));
+        last = eye(run);
+    }
+    most
+}
+
+fn far(run: &Run) -> f32 {
+    let [x, y, z, _] = run.uniforms.happenings.handled.eye;
+    gap([x, y, z], [0.0; 3])
+}
+
+#[test]
+fn a_moved_camera_goes_back_very_slowly_after_five_seconds() {
+    let mut run = Run::new(3, 3);
+    quickest(&mut run, 1.0);
+    let own = far(&run);
+    run.zoom(0.6);
+    quickest(&mut run, 1.0);
+    assert!(far(&run) > 1.7 * own);
+    quickest(&mut run, 3.8);
+    assert_eq!(run.glance.is_flown, 1.0);
+    quickest(&mut run, 0.4);
+    assert_eq!(run.glance.is_flown, 0.0);
+    let away = far(&run);
+    assert!(quickest(&mut run, 1.0) < 0.003, "it starts too fast");
+    assert!(far(&run) > 0.97 * away);
+    assert!(quickest(&mut run, 12.0) < 0.01);
+    assert!((far(&run) - own).abs() < 0.2);
+}
+
+#[test]
+fn playing_or_a_camera_that_was_taken_on_purpose_keeps_it_there() {
+    let mut run = Run::new(3, 3);
+    run.zoom(0.6);
+    for _ in 0..4 {
+        quickest(&mut run, 4.0);
+        run.play(Part::Kick, true);
+    }
+    assert_eq!(run.glance.is_flown, 1.0);
+    run.fly(true);
+    run.zoom(-0.3);
+    quickest(&mut run, 20.0);
+    assert_eq!(run.glance.is_flown, 1.0);
+}
+
+#[test]
+fn a_camera_taken_on_its_way_back_does_not_jump() {
+    let mut run = Run::new(3, 3);
+    quickest(&mut run, 1.0);
+    run.zoom(0.8);
+    quickest(&mut run, 11.0);
+    run.zoom(0.001);
+    assert!(quickest(&mut run, 0.5) < 0.01);
+}
+
+#[test]
+fn a_zoom_stops_short_of_the_middle_and_the_end() {
+    let mut run = Run::new(3, 3);
+    for (way, least, most) in [(-0.5, 0.2, 0.3), (0.5, 4.3, 4.6)] {
+        for _ in 0..20 {
+            run.zoom(way);
+            quickest(&mut run, 0.2);
+        }
+        assert!((least..most).contains(&far(&run)), "{}", far(&run));
+    }
 }

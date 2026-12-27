@@ -141,6 +141,7 @@ Deno.test({
         check(page.problems.length === 0, page.problems.join("\n"));
         return pattern.test(text) && text;
       });
+    const shapeText = () => page.run<string>("document.getElementById('shape').textContent");
     const isHidden = () => page.run<boolean>("document.getElementById('help').hidden");
 
     await stats(/ particles · [1-9]\d* fps/);
@@ -156,6 +157,23 @@ Deno.test({
     await stats(/· still/);
     await page.press(" ");
     await stats(/ fps/);
+
+    // The mouse plays the flock, and so sets a paused one off, in a wide window too.
+    const mouse = (type: string, button: string, clickCount: number) =>
+      page.send("Input.dispatchMouseEvent", { type, button, clickCount, x: 700, y: 350 });
+    for (const button of ["left", "right"]) {
+      await page.press(" ");
+      await stats(/· still/);
+      await mouse("mousePressed", button, 1);
+      await mouse("mouseReleased", button, 1);
+      await stats(/ fps/);
+    }
+    await until("the shape to be at rest", async () => !(await shapeText()).includes("→"));
+    for (const count of [1, 2]) {
+      await mouse("mousePressed", "left", count);
+      await mouse("mouseReleased", "left", count);
+    }
+    await until("a new shape", async () => (await shapeText()).includes("→"));
 
     const pressed = () =>
       page.run("document.querySelector('#modes [aria-pressed=true]')?.textContent");
@@ -203,10 +221,21 @@ Deno.test({
 
     const isAuto = () => page.run("document.getElementById('auto-camera').ariaPressed");
     equal(await isAuto(), "true");
-    await page.press("w", "KeyW");
-    equal(await isAuto(), "false");
-    await page.press("z", "KeyZ");
-    equal(await isAuto(), "true");
+    // Above the diagram, which is open.
+    const scroll = () =>
+      page.send("Input.dispatchMouseEvent", {
+        type: "mouseWheel",
+        x: 700,
+        y: 200,
+        deltaX: 0,
+        deltaY: 100,
+      });
+    for (const move of [() => page.press("w", "KeyW"), scroll]) {
+      await move();
+      await until("the viewer to have the camera", async () => await isAuto() === "false");
+      await page.press("z", "KeyZ");
+      await until("the camera to go its own way", async () => await isAuto() === "true");
+    }
     await page.press("?");
 
     // A quiet hum with ten seconds of kicks at the start and at the end.

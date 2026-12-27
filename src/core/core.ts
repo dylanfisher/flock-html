@@ -19,6 +19,7 @@ interface Exports {
   hush(run: number): void;
   fly(run: number, isFlying: boolean): void;
   roam(run: number, isOn: boolean): void;
+  zoom(run: number, amount: number): void;
   hold(run: number, forward: number, right: number, up: number, isBoosted: boolean): void;
   play(run: number, part: number, isDown: boolean): void;
   touch(run: number, index: number, x: number, y: number, isDown: boolean): void;
@@ -150,6 +151,8 @@ export interface Glance {
   kick: number;
   /** What a flying viewer has built up by the boost, 0 to 1. */
   momentum: number;
+  /** Whether the viewer has the camera. */
+  isFlown: boolean;
   /** The palette, each color as red, green and blue from 0 to 1 in Display P3. */
   colors: number[][];
 }
@@ -273,6 +276,7 @@ type Glanced = [
   number,
   number,
   number,
+  number,
   ...number[],
 ];
 
@@ -317,6 +321,12 @@ export class Run {
     this.#core.roam(this.#run, isOn);
   }
 
+  /** Takes the camera further off, or nearer below 0: `amount` is the logarithm of how many times. */
+  zoom(amount: number): void {
+    this.#core.zoom(this.#run, amount);
+  }
+
+  /** Moves the camera, which goes back to its own way once the viewer has rested. */
   hold({ forward, right, up, isBoosted }: Keys): void {
     this.#core.hold(this.#run, forward, right, up, isBoosted);
   }
@@ -378,6 +388,7 @@ export class Run {
       level,
       kick,
       momentum,
+      isFlown,
       ...rgb
     ] = new Float32Array(
       buffer,
@@ -397,6 +408,7 @@ export class Run {
       level,
       kick,
       momentum,
+      isFlown: isFlown !== 0,
       colors: [rgb.slice(0, 3), rgb.slice(3, 6), rgb.slice(6, 9)],
     };
   }

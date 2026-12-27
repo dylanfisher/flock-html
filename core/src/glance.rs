@@ -29,6 +29,8 @@ pub struct Glance {
     pub kick: f32,
     /// What a flying viewer has built up by the boost, 0 to 1.
     pub momentum: f32,
+    /// Whether the viewer has the camera, 0 or 1.
+    pub is_flown: f32,
     /// The palette's three colors as a screen takes them, the brightest channel of each at 1.
     pub colors: [[f32; 3]; 3],
 }
@@ -75,6 +77,7 @@ impl Glance {
             level: 0.0,
             kick: 0.0,
             momentum: 0.0,
+            is_flown: 0.0,
             colors: std::array::from_fn(|i| mixed(from[i], to[i], picture.palette_share)),
         }
     }

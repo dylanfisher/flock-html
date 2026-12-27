@@ -26,14 +26,13 @@ impl Roam {
         self.is_on = is_on;
     }
 
-    /// Moves on by `dt` seconds and moves the camera of `picture`. It holds back while the flock
-    /// `is_touched`, so that it stays under the finger.
-    pub fn step(&mut self, dt: f64, mood: Mood, is_touched: bool, picture: &mut Picture) {
+    /// Moves on by `dt` seconds and moves the camera of `picture`. `freedom`, 0 to 1, is how
+    /// much of its pace it may have.
+    pub fn step(&mut self, dt: f64, mood: Mood, freedom: f32, picture: &mut Picture) {
         let ease = 1.0 - (-dt as f32 / Self::EASE_SECONDS).exp();
         let wanted = if self.is_on { 1.0 } else { 0.0 };
         self.share += (wanted - self.share) * ease;
-        let calm = if is_touched { 0.15 } else { 1.0 };
-        self.pace += (calm * (0.6 + 0.9 * mood.energy) - self.pace) * ease;
+        self.pace += (freedom * (0.6 + 0.9 * mood.energy) - self.pace) * ease;
         self.time += dt * f64::from(self.pace);
         // Waves that never line up, so it doesn't repeat.
         let wave = |seconds: f64| (self.time / seconds * f64::from(TAU)).sin() as f32;

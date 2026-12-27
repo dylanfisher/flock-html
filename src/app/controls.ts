@@ -165,8 +165,8 @@ export class Controls {
     this.#idle = setTimeout(() => document.body.classList.add("idle"), IDLE_AFTER);
     if (event.pointerType === "touch" || compact.matches) return;
     const isOver = event.target instanceof Node && this.#header.contains(event.target);
-    // The help box reaches the top, and the header would cover it.
-    const isNear = event.clientY < REACH && !this.#actions.isHelpOpen();
+    // The help box reaches the top, and the header would cover it. A drag up there moves the flock.
+    const isNear = event.clientY < REACH && event.buttons === 0 && !this.#actions.isHelpOpen();
     if (isOver || isNear) this.#reveal();
     else this.#leave(LINGER);
   }

@@ -86,7 +86,7 @@ async function main(): Promise<void> {
       music.step(run, dt);
       const { glance } = run;
       musicBar.pulse(glance.level, glance.kick);
-      keyboard.showMomentum(glance.momentum);
+      keyboard.showCamera(glance);
     }, (reason) => {
       console.error("the GPU was lost,", reason);
       stage = undefined;

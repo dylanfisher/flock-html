@@ -164,6 +164,13 @@ pub unsafe extern "C" fn roam(run: *mut Run, is_on: bool) {
     unsafe { &mut *run }.roam(is_on);
 }
 
+/// # Safety
+/// As for `form`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn zoom(run: *mut Run, amount: f32) {
+    unsafe { &mut *run }.zoom(amount);
+}
+
 /// `index` is under `fingers`, and `x` and `y` go from -1 to 1 across the frame and up it.
 ///
 /// # Safety

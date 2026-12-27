@@ -290,3 +290,30 @@ fn the_view_three_fingers_turn_to_stays_when_the_camera_is_the_viewers() {
         "{before:?} {after:?}"
     );
 }
+
+#[test]
+fn a_view_turned_by_hand_stays_five_seconds_and_then_goes_back() {
+    let mut run = calm();
+    let mut left = run.clone();
+    drag(&mut run, &SLIDE, 0.3);
+    lift(&mut run, 3);
+    drag(&mut left, &[], 0.3);
+    let mut gap_after = |seconds: f64| {
+        step(&mut run, seconds);
+        step(&mut left, seconds);
+        apart(&run, &left)
+    };
+    let turned = gap_after(0.1);
+    assert!(gap_after(4.5) > 0.95 * turned);
+    assert!(gap_after(2.0) > 0.8 * turned);
+    assert!(gap_after(40.0) < 0.05 * turned);
+}
+
+#[test]
+fn two_taps_within_one_frame_make_a_new_shape() {
+    let mut run = calm();
+    for is_down in [true, false, true, false] {
+        run.touch(0, [0.3, 0.4], is_down);
+    }
+    assert!(step(&mut run, DT).ripples.iter().any(|x| *x < 1.0));
+}

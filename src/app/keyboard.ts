@@ -1,4 +1,4 @@
-import type { Part, Run } from "../core/core.ts";
+import type { Glance, Part, Run } from "../core/core.ts";
 import { element, onClick } from "./dom.ts";
 import { MODES } from "./modes.ts";
 
@@ -9,8 +9,7 @@ type Deed =
   | { kind: "mode"; index: number }
   | { kind: "part"; part: Part }
   | { kind: "way"; way: Way }
-  | { kind: "auto" }
-  | { kind: "follow" };
+  | { kind: "auto" };
 
 interface Key {
   readonly code: string;
@@ -113,7 +112,7 @@ const ROWS: readonly { readonly name: string; readonly zones: readonly Zone[] }[
         name: "camera",
         keys: [
           letter("Z", "Auto", { kind: "auto" }),
-          letter("X", "Follow", { kind: "follow" }),
+          part("X", "Follow"),
         ],
       },
       {
@@ -156,8 +155,8 @@ export class Keyboard {
   constructor(hands: Stagehands) {
     this.#hands = hands;
     for (const row of ROWS) this.#addRow(row);
-    this.#showAuto();
-    onClick(this.#auto, () => this.#setAuto(!this.#isAuto));
+    this.#showAuto(true);
+    onClick(this.#auto, () => this.#toggleAuto());
     onClick(element("next", HTMLButtonElement), () => {
       this.#hands.resume();
       this.#hands.run()?.play("Shape", true);
@@ -203,7 +202,8 @@ export class Keyboard {
     if (!this.#isAuto) run.fly(true);
   }
 
-  showMomentum(momentum: number): void {
+  showCamera({ momentum, isFlown }: Glance): void {
+    if (this.#isAuto === isFlown) this.#showAuto(!isFlown);
     this.#momentum.style.scale = `${momentum} 1`;
   }
 
@@ -265,16 +265,11 @@ export class Keyboard {
     const { deed } = key;
     switch (deed.kind) {
       case "way":
-        this.#setAuto(false);
         return this.#steer();
       case "auto":
-        return this.#setAuto(!this.#isAuto);
+        return this.#toggleAuto();
       case "mode":
         return this.#hands.pickMode(deed.index);
-      case "follow":
-        this.#hands.resume();
-        this.#setAuto(false);
-        return run.play("Follow", true);
       case "part":
         this.#hands.resume();
         return run.play(deed.part, true);
@@ -299,17 +294,15 @@ export class Keyboard {
     this.#steer();
   }
 
-  /** Lets the camera wander by itself, or leaves it where it is for the viewer to move. */
-  #setAuto(isAuto: boolean): void {
-    if (this.#isAuto === isAuto) return;
-    this.#isAuto = isAuto;
-    this.#hands.run()?.fly(!isAuto);
-    this.#showAuto();
+  /** Lets the camera wander by itself, or keeps it where it is until the viewer hands it back. */
+  #toggleAuto(): void {
+    this.#hands.run()?.fly(this.#isAuto);
   }
 
-  #showAuto(): void {
-    this.#auto.ariaPressed = String(this.#isAuto);
-    this.#keys.get("KeyZ")!.button.classList.toggle("on", this.#isAuto);
+  #showAuto(isAuto: boolean): void {
+    this.#isAuto = isAuto;
+    this.#auto.ariaPressed = String(isAuto);
+    this.#keys.get("KeyZ")!.button.classList.toggle("on", isAuto);
   }
 
   #steer(): void {
