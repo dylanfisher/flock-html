@@ -1,7 +1,7 @@
 # Flock for the browser
 
 A slow, endlessly changing flock of up to four million particles, drawn with WebGPU. It is the
-picture of the Flock screensaver for macOS, as a web page.
+picture of the Flock screensaver for macOS, as a web page: https://flock.dylanfisher.com
 
 Needs a browser with WebGPU, and https unless it runs on this machine. The page opens with a help
 box, and the other controls come down when the pointer nears the top: modes, a pad to mix them on,
@@ -32,6 +32,8 @@ and music to react to, from the computer, a microphone or a song.
 | Fix formatting | `./scripts/format` |
 | Full gate | `./scripts/check` |
 
+[A workflow](.github/workflows/pages.yml) publishes each push to `main`.
+
 Needs [rustup](https://rustup.rs) and [Deno](https://deno.com), and Chrome for the page's test.
 
 ## Where things are
@@ -45,4 +47,4 @@ Needs [rustup](https://rustup.rs) and [Deno](https://deno.com), and Chrome for t
 | [docs/writing.md](docs/writing.md) | Comments, commits and versions |
 | [docs/reference.md](docs/reference.md) | Where to look things up |
 
-Private; no license is granted.
+No license is granted.

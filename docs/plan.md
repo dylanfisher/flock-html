@@ -23,7 +23,9 @@ line with what was measured.
 - [ ] **3. Other hardware.** Nothing slower than the M5 Max has been tried, nor Windows, Linux or
       a phone.
       Done when: the automatic count settles, and frames stay smooth, on a slow laptop and a phone.
-- [ ] **4. Put it online.** Decide with the owner where `dist/` is served, and over https.
+- [ ] **4. Put it online.** GitHub Pages serves it at flock.dylanfisher.com
+      ([0004](decisions/0004-github-pages-serves-the-page.md)).
+      Done when: the page opens there over https and hears a shared tab.
 - [x] **5. Moods.** A pad from calm to wild and from one flock to many, with six named modes on it.
       Waves, splits and predators come and go by it, and the controls are a header that comes down
       when the pointer nears the top.
