@@ -68,10 +68,13 @@ canvas {
   transition-delay: 0s;
 }
 
+/* Two rows in a wide window, and more as it narrows. */
 .group {
-  display: grid;
-  align-content: space-between;
-  gap: 8px;
+  display: flex;
+  flex-wrap: wrap;
+  align-content: center;
+  gap: 8px 24px;
+  max-width: 1180px;
 }
 
 #modes,
@@ -92,20 +95,28 @@ canvas {
   color: var(--dim);
 }
 
-.group {
-  max-width: 660px;
-}
-
 .line {
   align-items: center;
 }
 
 #music-pulse {
+  flex: none;
   width: 8px;
   height: 8px;
   margin: 0 6px;
   border-radius: 50%;
   background: #8ab4ff;
+}
+
+#music {
+  flex: 1 1 420px;
+  min-width: 0;
+}
+
+#music-now {
+  flex: 1;
+  flex-wrap: nowrap;
+  min-width: 0;
 }
 
 #music-name {
@@ -121,8 +132,9 @@ canvas {
   display: flex;
   align-items: flex-end;
   gap: 1px;
-  width: 340px;
-  max-width: 100%;
+  flex: 1;
+  min-width: 100px;
+  max-width: 340px;
   height: 32px;
   background: linear-gradient(var(--raised) 0 0) bottom / 100% 20% no-repeat;
   cursor: pointer;
@@ -165,41 +177,36 @@ canvas {
   background: rgb(138 180 255 / 22%);
 }
 
-/* The pad, with the ends of its two axes named around it. */
+/* The pad, with its axes named to the left and below. */
 .mood {
   display: grid;
   flex: none;
-  grid-template:
-    ". top ." auto
-    "left pad right" 1fr
-    ". bottom ." auto / auto 190px auto;
-  place-items: center;
-  gap: 4px 8px;
+  grid-template-columns: auto 190px;
+  align-content: center;
+  gap: 2px 8px;
   color: var(--dim);
   font-size: 12px;
 }
 
-.mood .top {
-  grid-area: top;
+.mood .across,
+.mood .up {
+  display: flex;
+  justify-content: space-between;
 }
 
-.mood .bottom {
-  grid-area: bottom;
+.mood .up {
+  flex-direction: column;
+  text-align: right;
 }
 
-.mood .left {
-  grid-area: left;
-}
-
-.mood .right {
-  grid-area: right;
+.mood .across {
+  grid-column: 2;
 }
 
 #pad {
   position: relative;
-  grid-area: pad;
   width: 100%;
-  height: 84px;
+  height: 64px;
   border: 1px solid var(--edge);
   border-radius: 8px;
   background:
@@ -428,6 +435,13 @@ dl {
 
 dd {
   margin: 0;
+}
+
+/* The settings then fit beside the music, which saves a row. */
+@media (max-width: 1422px) {
+  #actions {
+    order: 1;
+  }
 }
 
 @media (max-width: 760px) {

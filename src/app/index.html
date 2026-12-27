@@ -19,24 +19,6 @@
     <header id="controls" aria-label="Controls">
       <div class="group">
         <div id="modes" role="group" aria-label="Modes"></div>
-        <div class="line">
-          <button id="pause" type="button"><span>Pause</span> <kbd>Space</kbd></button>
-          <button id="auto-camera" type="button">Auto camera <kbd>Z</kbd></button>
-          <button id="next" type="button">Next shape <kbd>-</kbd></button>
-          <button id="fullscreen" type="button">Full screen <kbd>Enter</kbd></button>
-          <button id="keyboard-button" type="button">Keyboard <kbd>/</kbd></button>
-          <button id="help-button" type="button">Help <kbd>?</kbd></button>
-        </div>
-        <div class="line">
-          <label>Particles
-            <select id="particles">
-              <option value="auto">Automatic</option>
-            </select>
-          </label>
-          <label title="30 frames a second, fewer particles">
-            <input id="saves-power" type="checkbox"> Save power
-          </label>
-        </div>
         <div id="music" class="line" role="group" aria-label="Music">
           <div id="music-sources" class="line">
             <span class="dim">React to</span>
@@ -59,9 +41,27 @@
           </div>
           <span id="music-note" class="dim" role="status"></span>
         </div>
+        <div id="actions" class="line">
+          <button id="pause" type="button"><span>Pause</span> <kbd>Space</kbd></button>
+          <button id="auto-camera" type="button">Auto camera <kbd>Z</kbd></button>
+          <button id="next" type="button">Next shape <kbd>-</kbd></button>
+          <button id="fullscreen" type="button">Full screen <kbd>Enter</kbd></button>
+          <button id="keyboard-button" type="button">Keyboard <kbd>/</kbd></button>
+          <button id="help-button" type="button">Help <kbd>?</kbd></button>
+        </div>
+        <div class="line">
+          <label>Particles
+            <select id="particles">
+              <option value="auto">Automatic</option>
+            </select>
+          </label>
+          <label title="30 frames a second, fewer particles">
+            <input id="saves-power" type="checkbox"> Save power
+          </label>
+        </div>
       </div>
       <div class="mood">
-        <span class="top">many flocks</span>
+        <div class="up"><span>many flocks</span><span>one flock</span></div>
         <div
           id="pad"
           role="slider"
@@ -70,9 +70,7 @@
           aria-valuemin="0"
           aria-valuemax="100"
         ></div>
-        <span class="bottom">one flock</span>
-        <span class="left">calm</span>
-        <span class="right">wild</span>
+        <div class="across"><span>calm</span><span>wild</span></div>
       </div>
     </header>
 
