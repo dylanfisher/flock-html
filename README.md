@@ -31,7 +31,8 @@ camera roams round the flock there, unless Auto camera is off or the device asks
 | Tap, tap twice | A flash there, and a new shape |
 | Pinch, then let go | Squeezes the flock, then bursts it. A split one joins again |
 | Spread two fingers | Splits the flock in two |
-| Twist, or slide two fingers | Swirls the flock, or turns the camera |
+| Twist two fingers | Swirls the flock |
+| Slide three fingers | Turns the camera, which nothing else does |
 | Tilt | Pours the flock to the low side. An iPhone asks first, from the "Use tilt" button |
 
 ## Develop

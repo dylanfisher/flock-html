@@ -32,13 +32,15 @@ export class Touch {
       const finger = this.#fingers.indexOf(event.pointerId);
       if (finger !== -1) this.#touch(finger, event, true);
     });
-    // Comes however the touch ends, also when the browser takes it away.
-    canvas.addEventListener("lostpointercapture", (event) => {
-      const finger = this.#fingers.indexOf(event.pointerId);
-      if (finger === -1) return;
-      this.#fingers[finger] = undefined;
-      this.#touch(finger, event, false);
-    });
+    // Whichever comes first: a finger that seems to stay down would make the next one a second.
+    for (const end of ["pointerup", "pointercancel", "lostpointercapture"] as const) {
+      canvas.addEventListener(end, (event) => {
+        const finger = this.#fingers.indexOf(event.pointerId);
+        if (finger === -1) return;
+        this.#fingers[finger] = undefined;
+        this.#touch(finger, event, false);
+      });
+    }
   }
 
   #touch(finger: number, { clientX, clientY }: PointerEvent, isDown: boolean): void {

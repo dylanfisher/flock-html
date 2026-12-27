@@ -155,7 +155,7 @@ fn two_fingers_pull_the_flock_in_two_and_a_pinch_joins_it() {
 }
 
 #[test]
-fn two_fingers_twist_the_flock_and_turn_the_camera() {
+fn two_fingers_twist_the_flock() {
     let mut run = calm();
     let still = drag(
         &mut run,
@@ -169,15 +169,51 @@ fn two_fingers_twist_the_flock_and_turn_the_camera() {
         0.2,
     );
     assert!(twisted.music[..3].iter().any(|x| x.abs() > 0.2));
+}
 
-    let (mut turned, mut left) = (calm(), calm());
-    let together = [([-0.4, 0.0], [0.2, 0.0]), ([0.0, 0.0], [0.6, 0.0])];
-    let handled = drag(&mut turned, &together, 0.3).handled;
+/// How far apart the cameras of two runs are.
+fn apart(a: &Run, b: &Run) -> f32 {
+    let eyes = [a, b].map(|x| x.uniforms.happenings.handled.eye);
+    (0..3)
+        .map(|i| (eyes[0][i] - eyes[1][i]).powi(2))
+        .sum::<f32>()
+        .sqrt()
+}
+
+const SLIDE: [([f32; 2], [f32; 2]); 3] = [
+    ([-0.4, 0.0], [0.2, 0.0]),
+    ([0.0, 0.0], [0.6, 0.0]),
+    ([-0.2, 0.3], [0.4, 0.3]),
+];
+
+#[test]
+fn only_three_fingers_turn_the_camera() {
+    let mut left = calm();
     drag(&mut left, &[], 0.3);
-    let eyes = [handled, left.uniforms.happenings.handled].map(|x| x.eye);
-    assert!((0..3).any(|i| (eyes[0][i] - eyes[1][i]).abs() > 0.1));
-    // The camera moves, and the flock isn't dragged as well.
-    assert!(handled.moves[0][..3].iter().all(|x| x.abs() < 0.05));
+    for count in [1, 2] {
+        let mut run = calm();
+        run.tip([1.0, 0.5]);
+        drag(&mut run, &SLIDE[..count], 0.3);
+        assert!(apart(&run, &left) < 1e-3, "{count} fingers");
+    }
+    let mut run = calm();
+    drag(&mut run, &SLIDE, 0.3);
+    assert!(apart(&run, &left) > 0.1);
+}
+
+#[test]
+fn fingers_that_turned_the_camera_leave_the_flock_alone_until_all_are_lifted() {
+    let mut run = calm();
+    drag(&mut run, &SLIDE, 0.3);
+    run.touch(2, [0.0; 2], false);
+    run.touch(1, [0.0; 2], false);
+    let handled = step(&mut run, 0.5).handled;
+    assert!(handled.moves.iter().all(|x| *x == [0.0; 4]), "{handled:?}");
+    run.touch(0, [0.0; 2], false);
+    let after = step(&mut run, DT);
+    assert!(after.handled.places.iter().all(|x| x[3] == 0.0));
+    run.touch(0, [0.0; 2], true);
+    assert!(step(&mut run, 0.5).handled.moves[0][3] > 0.5);
 }
 
 #[test]
@@ -242,15 +278,11 @@ fn a_roaming_camera_never_jumps_and_waits_for_a_finger() {
 }
 
 #[test]
-fn the_view_two_fingers_turn_to_stays_when_the_camera_is_the_viewers() {
+fn the_view_three_fingers_turn_to_stays_when_the_camera_is_the_viewers() {
     let mut run = calm();
     run.fly(true);
-    drag(
-        &mut run,
-        &[([-0.4, 0.0], [0.2, 0.0]), ([0.0, 0.0], [0.6, 0.0])],
-        0.3,
-    );
-    lift(&mut run, 2);
+    drag(&mut run, &SLIDE, 0.3);
+    lift(&mut run, 3);
     let before = step(&mut run, 0.5).handled.eye;
     let after = step(&mut run, 10.0).handled.eye;
     assert!(

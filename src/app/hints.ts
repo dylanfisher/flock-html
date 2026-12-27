@@ -10,7 +10,7 @@ const GESTURES = [
   "Pinch to squeeze it",
   "Spread two fingers to split it",
   "Twist two fingers to swirl it",
-  "Slide two fingers to look around",
+  "Slide three fingers to look around",
   "Tap twice for a new shape",
 ];
 

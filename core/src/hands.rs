@@ -7,6 +7,8 @@ use crate::vector::{Vec3, Vec4, added, dot, scaled, with_w};
 
 /// How many fingers are followed, and how many the shaders' arrays hold.
 pub const FINGERS: usize = 5;
+/// How many turn the camera. Fewer never do, so playing with the flock doesn't move the view.
+const LOOKING: usize = 3;
 
 /// What the viewer's hands do to the flock, laid out as a part of the shaders' `Happenings`. All
 /// zero, nothing.
@@ -63,13 +65,12 @@ struct Finger {
 struct Pair {
     gap: f32,
     angle: f32,
-    middle: [f32; 2],
     /// Whether it has split or joined the flock, which it does once.
     is_spent: bool,
 }
 
 /// Lets the viewer handle the flock. A finger carries what is under it along, one that rests gathers
-/// the flock, and one that is flicked away flings it. Two squeeze it, pull it in two, swirl it and
+/// the flock, and one that is flicked away flings it. Two squeeze it, pull it in two and swirl it, three
 /// turn the camera, and a tipped screen pours it to the low side.
 #[derive(Clone, Default)]
 pub struct Hands {
@@ -78,6 +79,8 @@ pub struct Hands {
     squeeze: f32,
     /// Radians a second, turning left.
     twist: f32,
+    /// Whether the fingers turn the camera and not the flock.
+    is_looking: bool,
     /// How far the camera was turned round and over.
     orbit: [f32; 2],
     /// Whether the camera stays as it was turned.
@@ -199,8 +202,12 @@ impl Hands {
         let dt = (dt as f32).clamp(1e-3, Self::LONGEST_STEP);
         let mut asked = Asked::default();
         self.since_tap += dt;
+        self.look(dt, aspect);
         for (finger, tap) in self.fingers.iter_mut().zip(&mut asked.taps) {
-            if finger.step(dt, |at| under(picture, aspect, at)) {
+            let is_tap = finger.step(dt, |at| under(picture, aspect, at));
+            if self.is_looking {
+                (finger.velocity, finger.pull, finger.light) = ([0.0; 3], 0.0, 0.0);
+            } else if is_tap {
                 *tap = Some(finger.place);
                 asked.wants_new_shape |= self.since_tap < Self::DOUBLE_TAP_SECONDS;
                 self.since_tap = 0.0;
@@ -223,33 +230,40 @@ impl Hands {
             ),
             ..Handled::default()
         };
-        // Two that move together turn the camera, and only how they part or meet moves the flock.
-        let shared = self.shared_velocity();
         for (i, finger) in self.fingers.iter().enumerate() {
             handled.places[i] = with_w(finger.place, finger.pull);
-            let own = if finger.is_down {
-                added(finger.velocity, scaled(shared, -1.0))
-            } else {
-                finger.velocity
-            };
-            handled.moves[i] = with_w(own, finger.light);
+            handled.moves[i] = with_w(finger.velocity, finger.light);
         }
         (handled, asked)
     }
 
     /// Turns the camera of `picture` as the viewer has.
     pub fn turn(&self, picture: &mut Picture) {
-        picture.camera_azimuth += self.orbit[0] + 0.4 * self.lean[0];
-        picture.camera_elevation = (picture.camera_elevation + self.orbit[1] + 0.3 * self.lean[1])
-            .clamp(-Self::STEEPEST, Self::STEEPEST);
+        picture.camera_azimuth += self.orbit[0];
+        picture.camera_elevation =
+            (picture.camera_elevation + self.orbit[1]).clamp(-Self::STEEPEST, Self::STEEPEST);
     }
 
-    fn shared_velocity(&self) -> Vec3 {
-        if self.pair.is_none() {
-            return [0.0; 3];
+    /// Has three fingers that slide turn the camera. They leave the flock alone, and so does what is
+    /// left of them, until the last is lifted.
+    fn look(&mut self, dt: f32, aspect: f32) {
+        let down = self.fingers.iter().filter(|x| x.is_down).count();
+        self.is_looking = down >= LOOKING || (self.is_looking && down > 0);
+        if down < LOOKING {
+            if !self.keeps_view {
+                for turned in &mut self.orbit {
+                    *turned *= (-dt / Self::RETURN_SECONDS).exp();
+                }
+            }
+            return;
         }
-        let down = self.fingers.iter().filter(|x| x.is_down);
-        down.fold([0.0; 3], |sum, x| added(sum, scaled(x.velocity, 0.5)))
+        let slid = self.fingers.iter().filter(|x| x.is_down && !x.is_new);
+        let [across, up] = slid.fold([0.0; 2], |sum: [f32; 2], x| {
+            std::array::from_fn(|i| sum[i] + (x.at[i] - x.last[i]) / down as f32)
+        });
+        // The flock turns with the fingers, so the camera goes the other way.
+        self.orbit[0] -= 1.3 * across * aspect.min(1.0);
+        self.orbit[1] = (self.orbit[1] - 1.1 * up).clamp(-Self::STEEPEST, Self::STEEPEST);
     }
 
     fn pair_up(&mut self, dt: f32, aspect: f32, asked: &mut Asked) {
@@ -262,32 +276,21 @@ impl Hands {
             }
             self.squeeze *= (-dt / 0.12).exp();
             self.twist *= (-dt / 0.4).exp();
-            if !self.keeps_view {
-                for turned in &mut self.orbit {
-                    *turned *= (-dt / Self::RETURN_SECONDS).exp();
-                }
-            }
             return;
         };
         let across = (b.at[0] - a.at[0]) * aspect;
         let over = b.at[1] - a.at[1];
         let (gap, angle) = (across.hypot(over), over.atan2(across));
-        let middle = [0, 1].map(|i| 0.5 * (a.at[i] + b.at[i]));
         let pair = self.pair.get_or_insert(Pair {
             gap: gap.max(0.2),
             angle,
-            middle,
             is_spent: false,
         });
         let ratio = gap / pair.gap;
         let turned = (angle - pair.angle + PI).rem_euclid(TAU) - PI;
         self.twist += (turned / dt - self.twist) * toward(0.1);
         self.squeeze += (((0.9 - ratio) / 0.5).clamp(0.0, 1.0) - self.squeeze) * toward(0.06);
-        // The flock turns with the fingers, so the camera goes the other way.
-        self.orbit[0] -= 1.3 * (middle[0] - pair.middle[0]) * aspect.min(1.0);
-        self.orbit[1] = (self.orbit[1] - 1.1 * (middle[1] - pair.middle[1]))
-            .clamp(-Self::STEEPEST, Self::STEEPEST);
-        (pair.angle, pair.middle) = (angle, middle);
+        pair.angle = angle;
         if !pair.is_spent && !(0.5..1.7).contains(&ratio) {
             pair.is_spent = true;
             asked.split = Some(ratio > 1.0);
