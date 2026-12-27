@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <title>Flock</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="description" content="A slow, endlessly changing flock of particles.">
+    <meta name="theme-color" content="#000000">
+    <link rel="icon" href="data:,">
+    <link rel="stylesheet" href="style.css">
+    <link rel="preload" href="core.wasm" as="fetch" type="application/wasm" crossorigin>
+    <script type="module" src="main.js"></script>
+  </head>
+  <body>
+    <canvas id="flock" aria-label="A slowly changing flock of particles"></canvas>
+
+    <p id="message" role="alert" hidden></p>
+
+    <section id="help" aria-labelledby="help-title">
+      <header>
+        <h1 id="help-title">Flock</h1>
+        <button id="close" type="button" aria-label="Close help">×</button>
+      </header>
+      <div class="actions">
+        <button id="pause" type="button"><span>Pause</span> <kbd>Space</kbd></button>
+        <button id="next" type="button"><span>Next shape</span> <kbd>N</kbd></button>
+        <button id="fullscreen" type="button"><span>Full screen</span> <kbd>F</kbd></button>
+      </div>
+      <label class="row">
+        <span>Particles</span>
+        <select id="particles">
+          <option value="auto">Automatic</option>
+        </select>
+      </label>
+      <label class="row">
+        <span>Save power <small>30 frames a second, fewer particles</small></span>
+        <input id="saves-power" type="checkbox">
+      </label>
+      <p id="stats">Starting…</p>
+      <p class="hint">Press <kbd>?</kbd> to show or hide this box.</p>
+    </section>
+
+    <button id="open" type="button" aria-label="Open help" aria-controls="help" hidden>?</button>
+  </body>
+</html>

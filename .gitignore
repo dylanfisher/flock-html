@@ -1,0 +1,24 @@
+# Secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Build output
+target/
+dist/
+
+# Editors / OS
+.DS_Store
+.idea/
+.vscode/*
+!.vscode/extensions.json
+
+# Agent local overrides — the shared config is committed
+.claude/settings.local.json
+.claude/worktrees/
+
+# Untracked working state that outlives a session: plans in progress, handoffs, screenshots.
+# See docs/map.md.
+tmp/

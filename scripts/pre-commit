@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# pre-commit hook: a commit on main has to change VERSION (docs/writing.md). Installed by
+# ./scripts/setup.
+set -euo pipefail
+
+[ "$(git symbolic-ref --quiet --short HEAD || true)" = main ] || exit 0
+if git diff --cached --quiet -- VERSION; then
+  echo 'VERSION is unchanged: run ./scripts/version <major|minor|patch> and stage VERSION.' >&2
+  exit 1
+fi

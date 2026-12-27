@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# Compiles the Rust core to dist/core.wasm, which the page and the tests load.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+# shellcheck source=scripts/toolchain
+source scripts/toolchain
+
+cargo build --quiet --release --target wasm32-unknown-unknown
+mkdir -p dist
+cp target/wasm32-unknown-unknown/release/flock_core.wasm dist/core.wasm

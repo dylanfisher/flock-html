@@ -1,0 +1,22 @@
+//! Decides the picture for each frame and packs what the shaders read. It knows nothing of the
+//! page or the GPU, so its tests need neither.
+
+pub mod camera;
+pub mod cycle;
+pub mod drift;
+pub mod exports;
+pub mod grid;
+pub mod motion;
+pub mod palette;
+pub mod palette_colors;
+pub mod picture;
+pub mod rest;
+pub mod rest_sequence;
+pub mod run;
+pub mod satellite_path;
+pub mod seeded_random;
+pub mod settle;
+pub mod start;
+pub mod uniforms;
+pub mod vector;
+pub mod wander;

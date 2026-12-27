@@ -1,0 +1,14 @@
+{
+  "compilerOptions": {
+    "lib": ["dom", "dom.iterable", "esnext"],
+    "types": ["./src/renderer/webgpu.d.ts"],
+    "strict": true,
+    "noImplicitReturns": true,
+    "noUncheckedIndexedAccess": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true
+  },
+  "unstable": ["raw-imports", "webgpu"],
+  "fmt": { "lineWidth": 100, "exclude": ["*.md", "**/*.md"] },
+  "exclude": ["dist/", "target/", "tmp/", ".claude/"]
+}

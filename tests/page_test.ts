@@ -1,0 +1,153 @@
+/// <reference lib="deno.ns" />
+// Drives the built page in Chrome, whose shader compiler refuses things that Deno's lets through.
+
+import { check, equal } from "./check.ts";
+
+const CHROME = Deno.env.get("CHROME") ??
+  "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
+/** The page is up in under a second on the Mac it was made on. */
+const LONGEST_WAIT = 20_000;
+
+/** Asks `find` until it gives something. */
+async function until<T>(what: string, find: () => Promise<T | undefined | false>): Promise<T> {
+  const start = performance.now();
+  while (performance.now() - start < LONGEST_WAIT) {
+    const found = await find();
+    if (found) return found;
+    await new Promise((done) => setTimeout(done, 50));
+  }
+  throw new Error(`waited too long for ${what}`);
+}
+
+/** The first line of a process's output that matches. */
+async function line(stream: ReadableStream<Uint8Array>, pattern: RegExp): Promise<string> {
+  const decoder = new TextDecoder();
+  let text = "";
+  for await (const part of stream) {
+    text += decoder.decode(part, { stream: true });
+    const found = pattern.exec(text);
+    if (found) return found[1]!;
+  }
+  throw new Error(`the process ended without ${pattern}: ${text}`);
+}
+
+/** One page over Chrome's DevTools protocol. */
+class Page {
+  readonly problems: string[] = [];
+  readonly #socket: WebSocket;
+  readonly #waiting = new Map<number, (result: Record<string, unknown>) => void>();
+  #sent = 0;
+
+  private constructor(socket: WebSocket) {
+    this.#socket = socket;
+    socket.onmessage = ({ data }) => {
+      const { id, method, params, result, error } = JSON.parse(data);
+      if (id) this.#waiting.get(id)?.(result ?? { error });
+      const isError = method === "Runtime.exceptionThrown" ||
+        (method === "Runtime.consoleAPICalled" && params.type === "error");
+      if (isError) this.problems.push(JSON.stringify(params));
+    };
+  }
+
+  static async open(address: string): Promise<Page> {
+    const socket = new WebSocket(address);
+    await new Promise((done, fail) => {
+      socket.onopen = done;
+      socket.onerror = fail;
+    });
+    const page = new Page(socket);
+    await page.send("Runtime.enable");
+    return page;
+  }
+
+  send(method: string, params = {}): Promise<Record<string, unknown>> {
+    const id = ++this.#sent;
+    this.#socket.send(JSON.stringify({ id, method, params }));
+    return new Promise((done) => this.#waiting.set(id, done));
+  }
+
+  async run<T>(expression: string): Promise<T> {
+    const { result } = await this.send("Runtime.evaluate", { expression, returnByValue: true });
+    return (result as { value: T }).value;
+  }
+
+  async press(key: string): Promise<void> {
+    await this.send("Input.dispatchKeyEvent", { type: "keyDown", key, text: key });
+    await this.send("Input.dispatchKeyEvent", { type: "keyUp", key });
+  }
+
+  close(): void {
+    this.#socket.close();
+  }
+}
+
+async function withPage(drive: (page: Page) => Promise<void>): Promise<void> {
+  const profile = await Deno.makeTempDir();
+  const server = new Deno.Command("deno", {
+    args: ["run", "--allow-net=127.0.0.1", "--allow-read=dist", "scripts/serve.ts", "0"],
+    stdout: "piped",
+    stderr: "inherit",
+  }).spawn();
+  const chrome = new Deno.Command(CHROME, {
+    args: [
+      "--headless=new",
+      "--remote-debugging-port=0",
+      `--user-data-dir=${profile}`,
+      "--no-first-run",
+      "--window-size=1000,700",
+    ],
+    stdout: "null",
+    stderr: "piped",
+  }).spawn();
+  try {
+    const [site, devtools] = await Promise.all([
+      line(server.stdout, /(http:\/\/127\.0\.0\.1:\d+)/),
+      line(chrome.stderr, /ws:\/\/(127\.0\.0\.1:\d+)/),
+    ]);
+    const made = await fetch(`http://${devtools}/json/new?${site}`, { method: "PUT" });
+    const page = await Page.open((await made.json()).webSocketDebuggerUrl);
+    await drive(page);
+    equal(page.problems, []);
+    page.close();
+  } finally {
+    for (const process of [chrome, server]) process.kill();
+    await Promise.all([chrome.status, server.status]);
+    await Deno.remove(profile, { recursive: true });
+  }
+}
+
+Deno.test({
+  name: "the page opens with its help box and draws, and its keys work",
+  // Cancelling a killed process's output can finish after the test does.
+  sanitizeOps: false,
+  sanitizeResources: false,
+}, async () => {
+  await withPage(async (page) => {
+    const stats = (pattern: RegExp) =>
+      until(`stats like ${pattern}`, async () => {
+        const text = await page.run<string>("document.getElementById('stats')?.textContent ?? ''");
+        check(page.problems.length === 0, page.problems.join("\n"));
+        return pattern.test(text) && text;
+      });
+    const isHidden = () => page.run<boolean>("document.getElementById('help').hidden");
+
+    await stats(/ particles · [1-9]\d* fps/);
+    equal(await isHidden(), false);
+    await page.press("?");
+    equal(await isHidden(), true);
+    await page.press("?");
+    equal(await isHidden(), false);
+
+    await page.press(" ");
+    await stats(/· still/);
+    await page.press("n");
+    await stats(/ fps/);
+
+    await page.run(`{
+      const menu = document.getElementById("particles");
+      menu.value = "1";
+      menu.dispatchEvent(new Event("change"));
+    }`);
+    await stats(/^250 thousand particles · [1-9]\d* fps/);
+  });
+});

@@ -1,0 +1,65 @@
+import { Core } from "../core/core.ts";
+import { element, HelpBox } from "./help_box.ts";
+import { loadSettings, saveSettings } from "./settings.ts";
+import { Stage } from "./stage.ts";
+
+/** A browser that keeps taking the GPU away gets a message rather than another try. */
+const MOST_STARTS = 3;
+
+async function main(): Promise<void> {
+  // Missing in browsers without WebGPU, and on pages that aren't served over https.
+  if (!("gpu" in navigator)) {
+    say(
+      "Flock needs WebGPU. Open it over https in a current version of Chrome, Edge, Safari or Firefox.",
+    );
+    return;
+  }
+  const core = await Core.load(fetch("core.wasm"));
+  const canvas = element("flock", HTMLCanvasElement);
+  let settings = loadSettings();
+  let stage: Stage | undefined;
+  let starts = 0;
+
+  new HelpBox(
+    {
+      togglePause: () => stage?.togglePause(),
+      skip: () => stage?.skip(),
+      change: (changed) => {
+        settings = changed;
+        saveSettings(settings);
+        stage?.apply(settings);
+      },
+      state: () => stage && { stats: stage.stats, isPaused: stage.isPaused },
+    },
+    settings,
+    core.constants.sliceLength,
+  );
+
+  const start = async (): Promise<void> => {
+    starts++;
+    stage = await Stage.open(canvas, core, settings, (reason) => {
+      console.error("the GPU was lost,", reason);
+      stage = undefined;
+      if (starts < MOST_STARTS) start().catch(fail);
+      else say("The browser keeps stopping the graphics. Reload the page to try again.");
+    });
+    // The viewer may have changed them while it started.
+    stage.apply(settings);
+  };
+  await start();
+}
+
+function fail(error: unknown): void {
+  console.error(error);
+  say(`Flock can’t draw here: ${error instanceof Error ? error.message : String(error)}.`);
+}
+
+/** Shows `text` in place of the flock. */
+function say(text: string): void {
+  const message = element("message", HTMLElement);
+  message.textContent = text;
+  message.hidden = false;
+  element("help", HTMLElement).hidden = true;
+}
+
+main().catch(fail);

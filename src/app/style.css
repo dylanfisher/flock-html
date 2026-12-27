@@ -1,0 +1,177 @@
+:root {
+  color-scheme: dark;
+  --text: #ececec;
+  --dim: #a3a3a3;
+  --edge: rgb(255 255 255 / 16%);
+  --raised: rgb(255 255 255 / 9%);
+  --gap: 16px;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  background: #000;
+  color: var(--text);
+  font: 14px/1.4 system-ui, sans-serif;
+}
+
+body.idle {
+  cursor: none;
+}
+
+canvas {
+  display: block;
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+}
+
+/* No blur behind it: the browser would work that out again for every frame of the flock. */
+#help {
+  position: fixed;
+  top: max(var(--gap), env(safe-area-inset-top));
+  left: max(var(--gap), env(safe-area-inset-left));
+  width: min(320px, calc(100vw - 2 * var(--gap)));
+  max-height: calc(100dvh - 2 * var(--gap));
+  overflow: auto;
+  padding: var(--gap);
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+  background: rgb(16 16 18 / 88%);
+}
+
+#help header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+
+h1 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+button,
+select {
+  border: 1px solid var(--edge);
+  border-radius: 8px;
+  background: var(--raised);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+button:hover,
+select:hover {
+  background: rgb(255 255 255 / 16%);
+}
+
+:focus-visible {
+  outline: 2px solid #8ab4ff;
+  outline-offset: 2px;
+}
+
+#close {
+  width: 32px;
+  height: 32px;
+  border-color: transparent;
+  background: none;
+  font-size: 20px;
+  line-height: 1;
+}
+
+.actions {
+  display: grid;
+  gap: 8px;
+}
+
+.actions button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 36px;
+  padding: 0 12px;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 36px;
+  margin-top: 8px;
+}
+
+.row small {
+  display: block;
+  color: var(--dim);
+  font-size: 12px;
+}
+
+select {
+  min-height: 32px;
+  padding: 0 8px;
+}
+
+input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: #8ab4ff;
+}
+
+kbd {
+  padding: 1px 6px;
+  border: 1px solid var(--edge);
+  border-radius: 5px;
+  color: var(--dim);
+  font: inherit;
+  font-size: 12px;
+}
+
+#stats,
+.hint {
+  margin: 12px 0 0;
+  color: var(--dim);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+#open {
+  position: fixed;
+  right: max(var(--gap), env(safe-area-inset-right));
+  bottom: max(var(--gap), env(safe-area-inset-bottom));
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: rgb(16 16 18 / 70%);
+  font-size: 18px;
+}
+
+body.idle #open:not(:focus-visible) {
+  visibility: hidden;
+}
+
+#message {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  margin: 0;
+  padding: 32px;
+  text-align: center;
+  text-wrap: balance;
+  font-size: 16px;
+}

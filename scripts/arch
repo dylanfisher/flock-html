@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# Tier rules (docs/map.md) that no compiler checks: which way the TypeScript imports go, and that
+# the page has no dependency. Each pattern is first tried on a line that breaks it, so one that
+# stops matching fails here instead of passing silently.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+failed=0
+
+# rule <folder> <what is wrong> <pattern> <a line that breaks it>
+rule() {
+  local folder=$1 message=$2 pattern=$3 example=$4 bad
+  if ! grep -qE "$pattern" <<<"$example"; then
+    echo "the pattern for \"$message\" no longer catches: $example" >&2; failed=1
+  fi
+  [ -d "$folder" ] || { echo "$folder does not exist" >&2; exit 2; }
+  bad=$(grep -rnE --include='*.ts' "$pattern" "$folder" || true)
+  if [ -n "$bad" ]; then printf '%s:\n%s\n' "$message" "$bad" >&2; failed=1; fi
+}
+
+rule src/core 'src/core imports another tier' 'from "\.\./' 'import { Flock } from "../renderer/flock.ts";'
+rule src/renderer 'the renderer imports the app' 'from "(\.\./)+app/' 'import { Stage } from "../app/stage.ts";'
+rule src/renderer 'the renderer reaches for the page' '\b(document|window|localStorage)\.' 'document.body.append(canvas);'
+rule src 'an import from outside this repo' 'from "[^.]' 'import { mat4 } from "npm:gl-matrix";'
+rule src 'the page uses Deno, which browsers lack' '\bDeno\.' 'Deno.readFile("a");'
+
+if grep -A20 '^\[dependencies\]' core/Cargo.toml | grep -q '='; then
+  echo 'core/Cargo.toml has a dependency: ask first (AGENTS.md)' >&2; failed=1
+fi
+
+[ "$failed" -eq 0 ] || exit 1
+echo "imports go one way, and nothing comes from outside"

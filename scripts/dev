@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# Builds the page and serves it at http://127.0.0.1:4173. Run it again after a change.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+./scripts/build
+exec deno run --allow-net=127.0.0.1 --allow-read=dist scripts/serve.ts

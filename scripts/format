@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# Format the Rust, TypeScript, CSS and HTML in place, or with --check report what differs and fail.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+source scripts/toolchain
+
+case "${1:---write}" in
+  --write) cargo fmt; deno fmt --quiet ;;
+  --check) cargo fmt --check; deno fmt --quiet --check ;;
+  *) echo "usage: ./scripts/format [--write|--check]" >&2; exit 2 ;;
+esac

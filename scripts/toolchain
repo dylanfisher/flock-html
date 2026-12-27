@@ -1,0 +1,3 @@
+# Sourced by the scripts that run cargo. Homebrew's rustup keeps its cargo off PATH, and only
+# rustup's reads rust-toolchain.toml.
+if [ -d /opt/homebrew/opt/rustup/bin ]; then PATH=/opt/homebrew/opt/rustup/bin:$PATH; fi

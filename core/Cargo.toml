@@ -1,0 +1,14 @@
+[package]
+name = "flock-core"
+# The product's version is in ../VERSION. This crate is never published.
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[lib]
+name = "flock_core"
+crate-type = ["cdylib", "rlib"]
+
+[lints.rust]
+warnings = "deny"
+unsafe_op_in_unsafe_fn = "deny"

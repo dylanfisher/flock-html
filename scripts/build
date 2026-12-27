@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# Builds the page into dist/, which any static host can serve over https. Every path in it is
+# relative, so it works from a subfolder too.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+mkdir -p dist
+./scripts/core
+deno bundle --quiet --platform browser --minify --sourcemap=linked -o dist/main.js src/app/main.ts
+cp src/app/index.html src/app/style.css dist/
+echo "built dist/: $(cat dist/main.js dist/core.wasm | gzip -c | wc -c | tr -d ' ') bytes of code, compressed"

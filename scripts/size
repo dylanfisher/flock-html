@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# Fails on a source file longer than 700 lines: split it along a seam it has.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+failed=0
+while IFS= read -r file; do
+  lines=$(wc -l < "$file" | tr -d ' ')
+  if [ "$lines" -gt 700 ]; then echo "$file is $lines lines (limit 700)" >&2; failed=1; fi
+done < <(find core/src src -type f)
+[ "$failed" -eq 0 ] || exit 1
+echo "no source file over 700 lines"

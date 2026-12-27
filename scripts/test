@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+# Run the tests: the core's in Rust, the renderer's on this Mac's GPU, and the page's in Chrome.
+#   ./scripts/test          all of them
+#   ./scripts/test core     only the core's; also: renderer, page
+#
+# CHROME names another Chrome to use.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+source scripts/toolchain
+
+# A suite that hangs is stopped and named.
+limit=./scripts/watchdog
+core() { "$limit" 90 cargo test --quiet --release; }
+renderer() { "$limit" 60 deno test --quiet --allow-read=dist tests/budget_test.ts tests/settings_test.ts tests/flock_test.ts; }
+page() { "$limit" 45 deno test --quiet --allow-all tests/page_test.ts; }
+
+case "${1:-}" in
+  core) core ;;
+  renderer) ./scripts/core; renderer ;;
+  page) ./scripts/build; page ;;
+  "")
+    ./scripts/build
+    logs=$(mktemp -d)
+    trap 'rm -rf "$logs"' EXIT
+    # Side by side: nothing in them is timed closely enough to mind.
+    for suite in core renderer page; do
+      ("$suite" > "$logs/$suite" 2>&1) &
+      echo "$!" > "$logs/$suite.pid"
+    done
+    failed=0
+    for suite in core renderer page; do
+      if ! wait "$(cat "$logs/$suite.pid")"; then failed=1; echo "✗ $suite failed" >&2; fi
+      cat "$logs/$suite"
+    done
+    exit "$failed" ;;
+  *) echo "usage: ./scripts/test [core|renderer|page]" >&2; exit 2 ;;
+esac

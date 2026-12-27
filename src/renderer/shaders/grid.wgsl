@@ -1,0 +1,141 @@
+// What the steering reads about a place, worked out once a cell of the grid.
+
+@group(0) @binding(1) var<storage, read> sums: array<vec4i>;
+@group(0) @binding(2) var grid: texture_3d<f32>;
+@group(0) @binding(3) var<storage, read> slimeBefore: array<f32>;
+@group(0) @binding(4) var<storage, read_write> slimeAfter: array<f32>;
+@group(0) @binding(5) var gathered: texture_storage_3d<rgba16float, write>;
+@group(0) @binding(6) var gatheredSatellites: texture_storage_3d<rgba16float, write>;
+@group(0) @binding(5) var slopes: texture_storage_3d<rgba16float, write>;
+@group(0) @binding(6) var curls: texture_storage_3d<rgba16float, write>;
+@group(0) @binding(7) var flows: texture_storage_3d<rgba16float, write>;
+@group(0) @binding(8) var pulls: texture_storage_3d<rgba16float, write>;
+
+fn cellCenter(cell: vec3u) -> vec3f {
+    return ((vec3f(cell) - u.shift.xyz + 0.5) / f32(gridCells) * 2.0 - 1.0) * gridHalfWidth;
+}
+
+// The mean velocity times the density, and the density, for the flock and for its satellites.
+@compute @workgroup_size(4, 4, 4)
+fn gatherGrids(@builtin(global_invocation_id) cell: vec3u) {
+    let at = cellIndex(vec3i(cell), false);
+    textureStore(gathered, cell, vec4f(sums[at]) / splatScale);
+    textureStore(gatheredSatellites, cell, vec4f(sums[at + gridTotal]) / splatScale);
+}
+
+fn velocityIn(cell: vec3i, wraps: bool) -> vec3f {
+    let sum = textureLoad(grid, nearCell(cell, wraps), 0);
+    return sum.xyz / max(sum.w, 0.25);
+}
+
+fn densityIn(cell: vec3i, wraps: bool) -> f32 {
+    return textureLoad(grid, nearCell(cell, wraps), 0).w;
+}
+
+struct SlopeAndCurl { slope: vec3f, curl: vec3f }
+
+// How much the density and the mean velocity change along `way`.
+fn slopeAlong(cell: vec3i, way: vec3i, wraps: bool) -> f32 {
+    return densityIn(cell + 2 * way, wraps) - densityIn(cell - 2 * way, wraps);
+}
+
+fn changeAlong(cell: vec3i, way: vec3i, wraps: bool) -> vec3f {
+    return velocityIn(cell + way, wraps) - velocityIn(cell - way, wraps);
+}
+
+// The slope of the density and the curl of the mean velocity in a cell.
+fn slopeAndCurl(cell: vec3i, wraps: bool) -> SlopeAndCurl {
+    const x = vec3i(1, 0, 0);
+    const y = vec3i(0, 1, 0);
+    const z = vec3i(0, 0, 1);
+    const width = 2.0 * gridHalfWidth / f32(gridCells);
+    let slope = vec3f(slopeAlong(cell, x, wraps), slopeAlong(cell, y, wraps),
+                      slopeAlong(cell, z, wraps)) / (4.0 * width);
+    let alongX = changeAlong(cell, x, wraps);
+    let alongY = changeAlong(cell, y, wraps);
+    let alongZ = changeAlong(cell, z, wraps);
+    let curl = vec3f(alongY.z - alongZ.y, alongZ.x - alongX.z, alongX.y - alongY.x)
+        / (2.0 * width);
+    return SlopeAndCurl(slope, curl);
+}
+
+// The satellites' grid, which reads as the flock's does.
+@compute @workgroup_size(4, 4, 4)
+fn fillSatelliteFields(@builtin(global_invocation_id) at: vec3u) {
+    let found = slopeAndCurl(vec3i(at), true);
+    textureStore(slopes, at, vec4f(found.slope, 0.72));
+    textureStore(curls, at, vec4f(found.curl, 0.0));
+}
+
+// How well the flow agrees around `p`: the length of the sum of it at four points over the sum of
+// their lengths. High in a current, low in an eddy.
+fn flowAgreement(p: vec3f) -> f32 {
+    let reach = 0.577 / u.flow.x;
+    let a = flowAt(p + reach * vec3f(-1.0, -1.0, -1.0), u.flowPhase.xyz, u.flow.x);
+    let b = flowAt(p + reach * vec3f(1.0, -1.0, 1.0), u.flowPhase.xyz, u.flow.x);
+    let c = flowAt(p + reach * vec3f(-1.0, 1.0, 1.0), u.flowPhase.xyz, u.flow.x);
+    let d = flowAt(p + reach * vec3f(1.0, 1.0, -1.0), u.flowPhase.xyz, u.flow.x);
+    return length(a + b + c + d) / max(length(a) + length(b) + length(c) + length(d), 1e-4);
+}
+
+// An orb pushes out what is inside its shell, pulls in what is past it, and turns what is near
+// around its axis, so particles gather around it and not on it.
+fn orbPull(p: vec3f, orb: Orb) -> vec3f {
+    const shell = 2.3;
+    const reach = 7.4;
+    let offset = p - orb.center.xyz;
+    let far = max(length(offset), 1e-5);
+    let outward = offset / far;
+    let x = far / orb.center.w;
+    let strength = orb.axis.w * exp(-(x / reach) * (x / reach));
+    let radial = u.orbForce.y * max(shell - x, 0.0) - u.orbForce.x * max(x - shell, 0.0);
+    let around = u.orbForce.z * min(x / shell, 1.0);
+    return strength * (radial * outward + around * cross(orb.axis.xyz, outward));
+}
+
+// Fills, for each cell: the density's slope, and in w how well the flow agrees there; the flow;
+// every pull that depends on the place alone; and the curl of the mean velocity.
+@compute @workgroup_size(4, 4, 4)
+fn fillFields(@builtin(global_invocation_id) at: vec3u) {
+    let cell = vec3i(at);
+    let found = slopeAndCurl(cell, false);
+    let center = cellCenter(at);
+    textureStore(slopes, at, vec4f(found.slope, flowAgreement(center)));
+    textureStore(curls, at, vec4f(found.curl, 0.0));
+
+    let flow = flowAt(center, u.flowPhase.xyz, u.flow.x);
+    textureStore(flows, at, vec4f(flow, 0.0));
+
+    // The wind blows one way in one layer and back in the next, so it draws the flock out without
+    // carrying it off, and a slow, large curl bends it.
+    let stacked = dot(center, u.layers.xyz) * u.layers.w;
+    let shear = (sin(stacked + u.phases.x) + 0.6 * sin(1.9 * stacked + u.phases.y)) / 1.6;
+    let drift = u.wind.xyz * shear
+        + length(u.wind.xyz) * u.flow.w * flowAt(center, u.cloudPhase.xyz, u.flow.z);
+    var pull = u.steer.w * u.flow.y * flow + u.wind.w * drift - u.noise.w * center;
+    for (var i = 0u; i < orbCount; i++) { pull += orbPull(center, u.orbs[i]); }
+
+    // Slime: the density's average over its memory, which spreads to the cells beside it.
+    // Particles follow it up its slope, but not into a cell that is already crowded.
+    if (u.slime.x > 0.0) {
+        var around = 0.0;
+        var climb = vec3f(0.0);
+        for (var i = 0; i < 3; i++) {
+            var way = vec3i(0);
+            way[i] = 1;
+            let ahead = slimeBefore[cellIndex(cell + way, false)];
+            let behind = slimeBefore[cellIndex(cell - way, false)];
+            around += (ahead + behind) / 6.0;
+            climb[i] = (ahead - behind) * f32(gridCells) / (4.0 * gridHalfWidth);
+        }
+        let own = cellIndex(cell, false);
+        let dt = u.frame.z;
+        let density = densityIn(cell, false);
+        let slime = mix(slimeBefore[own], around, 1.0 - exp(-dt / 0.07)) * u.slime.y
+            + min(density / u.steer.y, 2.0) * u.slime.z * dt;
+        slimeAfter[own] = min(slime, 4.0);
+        let room = 1.0 - smoothstep(0.5 * u.steer.y, 1.2 * u.steer.y, density);
+        pull += u.slime.x * room * u.speed.x * 4.0 * climb / (length(climb) + 0.2);
+    }
+    textureStore(pulls, at, vec4f(pull, 0.0));
+}

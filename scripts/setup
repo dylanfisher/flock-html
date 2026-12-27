@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# Get a clean checkout to a runnable state. Safe to run again.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+source scripts/toolchain
+
+for tool in rustup deno; do
+  if ! command -v "$tool" >/dev/null; then
+    echo "$tool not found: brew install $tool" >&2; exit 1
+  fi
+done
+rustup toolchain install   # the one in rust-toolchain.toml, with its parts
+
+hooks=$(git rev-parse --git-path hooks)
+mkdir -p "$hooks"
+for hook in commit-msg pre-commit; do ln -sf "$PWD/scripts/$hook" "$hooks/$hook"; done
+
+echo "✓ setup complete"
